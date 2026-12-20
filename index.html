@@ -974,6 +974,50 @@ body:has(#overlay.open) #notesFab,body:has(#drawerWrap.open) #notesFab,body.kbop
 body.male .moneyKpi .num{font-weight:700}
 body.dark:not(.male) .seg button.on,body.dark:not(.male) .chip.on{color:#5b2340}
 .kindSeg button{font-weight:700}
+
+/* ===== login: create a dedicated Rhythm password / sign in ===== */
+#loginGate{display:flex}
+.gatecard{margin:auto}
+.authTabs{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0 0 18px}
+.authTabs button{min-height:46px;font-size:14.5px}
+.authForm[hidden]{display:none}
+.pwWrap{position:relative}
+.pwWrap .inp{padding-right:54px}
+.pwToggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:44px;border-radius:999px;display:grid;place-items:center;color:var(--sec)}
+.pwToggle:active{transform:translateY(-50%) scale(.96)}
+.pwToggle svg{width:21px;height:21px}
+body:not(.dark) .pwToggle:hover{background:rgba(255,201,214,.55);color:#a12450}
+body.dark .pwToggle:hover{background:rgba(255,255,255,.16);color:#fff}
+body.male:not(.dark) .pwToggle:hover{background:rgba(178,214,245,.6);color:#14507e}
+.fieldHint{font-size:12.5px;line-height:1.5;color:var(--sec);margin:7px 2px 0}
+.fieldErr{font-size:13px;font-weight:650;line-height:1.45;color:var(--pink);margin:7px 2px 0}
+.fieldErr[hidden]{display:none}
+body:not(.dark) .fieldErr{color:#a12450}
+body.male:not(.dark) .fieldErr{color:#b3261e}
+body.male.dark .fieldErr{color:#ffb4ab}
+.inp[aria-invalid="true"]{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+body.male .inp[aria-invalid="true"]{border-color:#e5534b;box-shadow:0 0 0 1px #e5534b}
+.pwStrength{margin:10px 2px 0}
+.pwBar{height:6px;border-radius:999px;background:var(--track);overflow:hidden}
+.pwBar i{display:block;height:100%;width:0;border-radius:999px;background:var(--coral);transition:width .35s ease,background-color .35s ease}
+.pwLabel{font-size:12.5px;color:var(--sec);margin:6px 0 0;line-height:1.45}
+.authSwitch{text-align:center;margin:14px 0 0;font-size:13.5px;color:var(--sec)}
+.authLink{font-weight:700;color:var(--pink);padding:6px 4px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+body:not(.dark) .authLink{color:#c23a6e}
+body.male:not(.dark) .authLink{color:#1f6fc4}
+body.male.dark .authLink{color:#7cc4ff}
+.authForgotRow{display:flex;justify-content:flex-end;margin:-4px 0 8px}
+.gateerr.ok{background:var(--mint);color:var(--green)}
+body:not(.dark) .gateerr.ok{color:#0f6b4f}
+.gatecard .gbtn{min-height:50px}
+@media(max-width:767px){
+ .gatecard{padding:22px 20px}
+ .gatecard .serif{font-size:36px!important;line-height:40px!important}
+ .gate-motif .blossom{width:40px;height:40px;margin-bottom:6px}
+ .gatecard .field{margin-bottom:12px}
+ .authTabs{margin-bottom:14px}
+ .authTabs button{font-size:14px;padding:8px 6px}
+}
 </style>
 </head>
 <body>
@@ -1120,7 +1164,9 @@ edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>
 shuffle:'<path d="M4 6h4l8 12h4M20 6h-4l-2.5 3.8M4 18h4l2.5-3.8M17 3l3 3-3 3M17 15l3 3-3 3"/>',
 user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
 download:'<path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/>',
-upload:'<path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 20h16"/>'};
+upload:'<path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 20h16"/>',
+eye:'<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3.2"/>',
+eyeOff:'<path d="M4 4l16 16"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-3.2 3.9M6.6 8A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3.2 3.2 0 0 0 4.2 4.2"/>'};
 const icon=(n,c)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '+(c?'style="'+c+'"':'')+'>'+(ICONS[n]||"")+"</svg>";
 const tile=(n,bg,fg)=>'<span class="tile" style="background:'+bg+';color:'+fg+'">'+icon(n)+"</span>";
 /* ---------- state: clean empty start, no mock data ---------- */
@@ -1143,9 +1189,9 @@ let lastPushedJSON="", applyingRemote=false, firstSnapshotFor=null;
 let authReady=false, pendingName=null; /* login-gate name, applied to a brand-new account */
 const GOOGLE_ICON='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function authErrorMessage(e){const m=(e&&e.code)||"";
- if(m.includes("wrong-password")||m.includes("invalid-credential")||m.includes("user-not-found"))return"That email and password do not match. New here? Tap Create account.";
- if(m.includes("email-already-in-use"))return"That email already has an account — tap Sign in instead.";
- if(m.includes("weak-password"))return"Please use a password of at least 6 characters.";
+ if(m.includes("wrong-password")||m.includes("invalid-credential")||m.includes("user-not-found"))return"That email and password do not match. Use the password you created for Rhythm, tap Forgot password to reset it, or create an account if you are new here.";
+ if(m.includes("email-already-in-use"))return"That email already has a Rhythm account — sign in with your Rhythm password instead.";
+ if(m.includes("weak-password"))return"Please use a Rhythm password of at least 8 characters.";
  if(m.includes("invalid-email"))return"That email address does not look right.";
  if(m.includes("operation-not-allowed"))return"This sign-in option is not enabled yet. Please sign in with email below, or enable it in Firebase Authentication \u2192 Sign-in method.";
  if(m.includes("operation-not-supported")||m.includes("web-storage-unsupported"))return"Google sign-in is not supported in this browser view. Open Rhythm in Safari or Chrome \u2014 not inside WhatsApp or Instagram \u2014 or sign in with email below.";
@@ -1169,6 +1215,230 @@ function googleSignIn(){
  const provider=new firebase.auth.GoogleAuthProvider();
  provider.setCustomParameters({prompt:"select_account"});
  return fbAuth.signInWithPopup(provider);
+}
+/* ---------- account forms: create a dedicated Rhythm password ----------
+   Two clear modes everywhere an account is asked for (login gate and
+   profile sync): "Create account" (name, email, create + confirm a
+   password made just for Rhythm, min 8 chars, show/hide, strength
+   hint) and "Sign in" (email + that Rhythm password, forgot link).
+   Google stays a secondary option below. Validation runs before any
+   Firebase call, so a short or mismatched password never leaves the
+   page. Sign-in deliberately has no minimum length, so accounts made
+   before the 8-character rule keep working. */
+const RHYTHM_PASSWORD_MIN=8;
+const emailLooksValid=email=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email||"");
+function passwordStrength(pass){
+ pass=pass||"";
+ if(!pass)return{width:0,color:"var(--coral)",
+  label:"At least 8 characters. A short phrase you will remember works well."};
+ if(pass.length<RHYTHM_PASSWORD_MIN){
+  const left=RHYTHM_PASSWORD_MIN-pass.length;
+  return{width:Math.max(14,pass.length/RHYTHM_PASSWORD_MIN*38),color:"var(--coral)",
+   label:"Too short — "+left+" more character"+(left===1?"":"s")+" to reach 8."};}
+ let points=1;
+ if(pass.length>=12)points++;
+ if(/[a-z]/.test(pass)&&/[A-Z]/.test(pass))points++;
+ if(/\d/.test(pass))points++;
+ if(/[^A-Za-z0-9]/.test(pass))points++;
+ if(points<=2)return{width:52,color:"var(--amber)",
+  label:"Okay. Add a number, a capital letter or a symbol to make it stronger."};
+ if(points===3)return{width:72,color:"var(--bright)",label:"Good password for Rhythm."};
+ if(points===4)return{width:88,color:"var(--bright)",label:"Strong password for Rhythm."};
+ return{width:100,color:"var(--bright)",label:"Excellent — a very strong Rhythm password."};
+}
+function newPasswordError(pass,confirm){
+ if(!pass)return{field:"pass",message:"Create a password for Rhythm — at least 8 characters."};
+ if(pass.length<RHYTHM_PASSWORD_MIN)return{field:"pass",
+  message:"Your Rhythm password needs at least 8 characters."};
+ if(!confirm)return{field:"confirm",
+  message:"Type your new Rhythm password again to confirm it."};
+ if(pass!==confirm)return{field:"confirm",
+  message:"Those passwords do not match. Check both and try again."};
+ return null;
+}
+function pwFieldHTML(id,label,autocomplete,placeholder,extraHTML){
+ return '<div class="field"><label for="'+id+'">'+label+'</label>'
+ +'<div class="pwWrap"><input class="inp" type="password" id="'+id+'" placeholder="'+placeholder
+ +'" autocomplete="'+autocomplete+'" aria-describedby="'+id+'Err">'
+ +'<button class="pwToggle" type="button" data-pw-toggle="'+id+'" aria-label="Show password" aria-pressed="false" title="Show password">'
+ +icon("eye")+'</button></div>'
+ +'<p class="fieldErr" id="'+id+'Err" role="alert" hidden></p>'
+ +(extraHTML||"")+'</div>';
+}
+function authFormsHTML(prefix,opts){
+ opts=opts||{};
+ const create=opts.initialMode!=="signin";
+ const textField=(id,label,type,attrs,placeholder,value)=>
+  '<div class="field"><label for="'+id+'">'+label+'</label>'
+  +'<input class="inp" type="'+type+'" id="'+id+'" '+attrs+' placeholder="'+placeholder+'"'
+  +(value!==undefined?' value="'+esc(value)+'"':"")
+  +' aria-describedby="'+id+'Err"><p class="fieldErr" id="'+id+'Err" role="alert" hidden></p></div>';
+ return '<div class="seg authTabs" role="tablist" aria-label="Rhythm account">'
+ +'<button type="button" role="tab" id="'+prefix+'TabCreate" aria-selected="'+create
+ +'" aria-controls="'+prefix+'CreateForm" class="'+(create?"on":"")+'">Create account</button>'
+ +'<button type="button" role="tab" id="'+prefix+'TabSignIn" aria-selected="'+(!create)
+ +'" aria-controls="'+prefix+'SignInForm" class="'+(create?"":"on")+'">Sign in</button></div>'
+ +'<form class="authForm" id="'+prefix+'CreateForm" role="tabpanel" aria-labelledby="'
+ +prefix+'TabCreate" novalidate'+(create?"":" hidden")+'>'
+ +(opts.includeName?textField(prefix+"CreateName","Your name","text",
+    'autocomplete="name"',"Kee",opts.nameValue||"Kee"):"")
+ +textField(prefix+"CreateEmail","Email","email",
+    'autocomplete="email" inputmode="email"',"you@example.com")
+ +pwFieldHTML(prefix+"CreatePass","Create a password for Rhythm","new-password",
+    "At least 8 characters",
+    '<p class="fieldHint">Choose a password just for Rhythm. It does not need to be your email or Google password.</p>'
+    +'<div class="pwStrength"><div class="pwBar" aria-hidden="true"><i id="'+prefix+'PwBar"></i></div>'
+    +'<p class="pwLabel" id="'+prefix+'PwLabel" aria-live="polite">'
+    +passwordStrength("").label+'</p></div>')
+ +pwFieldHTML(prefix+"ConfirmPass","Confirm password","new-password",
+    "Type it again")
+ +'<button class="btn" type="submit" id="'+prefix+'CreateBtn" style="width:100%">Create account</button>'
+ +'<p class="authSwitch">Already have a Rhythm account? '
+ +'<button class="authLink" type="button" data-auth-switch="signin">Sign in</button></p></form>'
+ +'<form class="authForm" id="'+prefix+'SignInForm" role="tabpanel" aria-labelledby="'
+ +prefix+'TabSignIn" novalidate'+(create?" hidden":"")+'>'
+ +textField(prefix+"Email","Email","email",
+    'autocomplete="email" inputmode="email"',"you@example.com")
+ +pwFieldHTML(prefix+"Pass","Password","current-password","Your Rhythm password")
+ +'<div class="authForgotRow"><button class="authLink" type="button" id="'
+ +prefix+'Forgot">Forgot password?</button></div>'
+ +'<button class="btn" type="submit" id="'+prefix+'SignInBtn" style="width:100%">Sign in</button>'
+ +'<p class="authSwitch">New to Rhythm? '
+ +'<button class="authLink" type="button" data-auth-switch="create">Create account</button></p></form>'
+ +'<div class="row" style="margin:18px 0 14px"><span style="flex:1;height:1px;background:var(--div)"></span>'
+ +'<span class="small muted">or continue with</span>'
+ +'<span style="flex:1;height:1px;background:var(--div)"></span></div>'
+ +'<button class="gbtn" id="'+prefix+'Google" type="button" style="padding:13px">'
+ +GOOGLE_ICON+' Continue with Google</button>';
+}
+function bindAuthForms(prefix,opts){
+ opts=opts||{};
+ const rootCreate=$("#"+prefix+"CreateForm"),rootSign=$("#"+prefix+"SignInForm");
+ if(!rootCreate||!rootSign)return null;
+ const el=id=>$("#"+prefix+id);
+ let mode=opts.initialMode==="signin"?"signin":"create";
+ const showError=opts.onError||(m=>toast("Could not sign in",m,"x","var(--pinkt)","var(--pink)"));
+ const showNotice=opts.onNotice||(m=>toast("Check your email",m,"send","var(--mint)","var(--green)"));
+ const needAuth=()=>{if(fbAuth)return true;
+  showError("Sign-in is still loading — check your connection and try again in a moment.");
+  return false};
+ const captureName=()=>{const n=el("CreateName");
+  pendingName=((n&&n.value.trim())||opts.nameFallback||S.name||"Kee")};
+ const setFieldError=(input,message)=>{if(!input)return;
+  const err=$("#"+input.id+"Err");
+  input.setAttribute("aria-invalid",message?"true":"false");
+  if(err){err.textContent=message||"";err.hidden=!message}};
+ const busy=b=>{[rootCreate,rootSign].forEach(f=>
+   f.querySelectorAll("button,input").forEach(x=>{x.disabled=b}));
+  [el("TabCreate"),el("TabSignIn"),el("Google")].forEach(x=>{if(x)x.disabled=b})};
+ const createPass=el("CreatePass"),confirmPass=el("ConfirmPass");
+ const resetPwToggles=()=>{[rootCreate,rootSign].forEach(f=>
+  f.querySelectorAll("[data-pw-toggle]").forEach(btn=>{
+   const input=$("#"+btn.dataset.pwToggle);if(input)input.type="password";
+   btn.innerHTML=icon("eye");btn.setAttribute("aria-label","Show password");
+   btn.setAttribute("aria-pressed","false");btn.title="Show password"}))};
+ [rootCreate,rootSign].forEach(f=>f.querySelectorAll("[data-pw-toggle]").forEach(btn=>{
+  btn.onclick=()=>{const input=$("#"+btn.dataset.pwToggle);if(!input)return;
+   const show=input.type==="password";
+   input.type=show?"text":"password";
+   btn.innerHTML=icon(show?"eyeOff":"eye");
+   btn.setAttribute("aria-label",(show?"Hide":"Show")+" password");
+   btn.setAttribute("aria-pressed",String(show));
+   btn.title=(show?"Hide":"Show")+" password";
+   input.focus()}}));
+ const updateStrength=()=>{const s=passwordStrength(createPass.value);
+  const bar=el("PwBar"),lab=el("PwLabel");
+  if(bar){bar.style.width=s.width+"%";bar.style.background=s.color}
+  if(lab)lab.textContent=s.label};
+ createPass.addEventListener("input",()=>{updateStrength();
+  if(createPass.value.length>=RHYTHM_PASSWORD_MIN)setFieldError(createPass,"");
+  if(confirmPass.value&&confirmPass.value===createPass.value)setFieldError(confirmPass,"")});
+ confirmPass.addEventListener("input",()=>{
+  if(confirmPass.value&&confirmPass.value===createPass.value)setFieldError(confirmPass,"")});
+ confirmPass.addEventListener("blur",()=>{
+  if(confirmPass.value&&createPass.value&&confirmPass.value!==createPass.value)
+   setFieldError(confirmPass,"Those passwords do not match. Check both and try again.")});
+ [el("CreateEmail"),el("Email"),el("CreateName")].forEach(inp=>{
+  if(inp)inp.addEventListener("input",()=>{if(inp.value.trim())setFieldError(inp,"")})});
+ updateStrength();
+ const setMode=(next,focus)=>{
+  const createEmail=el("CreateEmail"),signEmail=el("Email");
+  if(next!==mode){
+   if(next==="signin"&&createEmail.value.trim())signEmail.value=createEmail.value.trim();
+   if(next==="create"&&signEmail.value.trim())createEmail.value=signEmail.value.trim();}
+  mode=next;
+  const isCreate=mode==="create";
+  rootCreate.hidden=!isCreate;rootSign.hidden=isCreate;
+  [["TabCreate",isCreate],["TabSignIn",!isCreate]].forEach(([id,on])=>{
+   const t=el(id);t.classList.toggle("on",on);t.setAttribute("aria-selected",String(on))});
+  resetPwToggles();
+  if(opts.onMode)opts.onMode(mode);
+  if(focus){const target=isCreate?(el("CreateName")||createEmail):signEmail;
+   if(target)target.focus()}
+ };
+ el("TabCreate").onclick=()=>setMode("create");
+ el("TabSignIn").onclick=()=>setMode("signin");
+ [rootCreate,rootSign].forEach(f=>f.querySelectorAll("[data-auth-switch]")
+  .forEach(b=>{b.onclick=()=>setMode(b.dataset.authSwitch,true)}));
+ const validateEmail=input=>{const email=input.value.trim();
+  if(!email){setFieldError(input,"Please enter your email address.");return null}
+  if(!emailLooksValid(email)){setFieldError(input,
+   "That email address does not look right — check it and try again.");return null}
+  setFieldError(input,"");return email};
+ const focusFirstInvalid=form=>{
+  const bad=form.querySelector('.inp[aria-invalid="true"]');if(bad)bad.focus()};
+ rootCreate.onsubmit=async e=>{e.preventDefault();
+  let ok=true;
+  const nameInput=el("CreateName");
+  if(nameInput){
+   if(!nameInput.value.trim()){setFieldError(nameInput,"Please enter your name.");ok=false}
+   else setFieldError(nameInput,"")}
+  const email=validateEmail(el("CreateEmail"));if(!email)ok=false;
+  const pwErr=newPasswordError(createPass.value,confirmPass.value);
+  setFieldError(createPass,pwErr&&pwErr.field==="pass"?pwErr.message:"");
+  setFieldError(confirmPass,pwErr&&pwErr.field==="confirm"?pwErr.message:"");
+  if(pwErr)ok=false;
+  if(!ok){focusFirstInvalid(rootCreate);return}
+  if(!needAuth())return;
+  captureName();busy(true);
+  try{await fbAuth.createUserWithEmailAndPassword(email,createPass.value);
+   if(opts.onDone)opts.onDone();
+   toast("Account created","Your Rhythm password is set — sign in with it on any device.",
+    "spark","var(--mint)","var(--green)")}
+  catch(err){busy(false);
+   if(((err&&err.code)||"").includes("email-already-in-use")){
+    setMode("signin");showError(authErrorMessage(err));
+    const p=el("Pass");if(p)p.focus()}
+   else showError(authErrorMessage(err))}};
+ rootSign.onsubmit=async e=>{e.preventDefault();
+  const email=validateEmail(el("Email")),pass=el("Pass");
+  let ok=!!email;
+  if(!pass.value){setFieldError(pass,"Enter the password you created for Rhythm.");ok=false}
+  else setFieldError(pass,"");
+  if(!ok){focusFirstInvalid(rootSign);return}
+  if(!needAuth())return;
+  captureName();busy(true);
+  try{await fbAuth.signInWithEmailAndPassword(email,pass.value);
+   if(opts.onDone)opts.onDone()}
+  catch(err){busy(false);showError(authErrorMessage(err))}};
+ el("Forgot").onclick=async()=>{
+  const email=validateEmail(el("Email"));
+  if(!email){el("Email").focus();return}
+  if(!needAuth())return;
+  busy(true);
+  try{await fbAuth.sendPasswordResetEmail(email);busy(false);
+   showNotice("Check your email — a password reset link is on its way to "+email
+    +". Use it to choose a new Rhythm password.")}
+  catch(err){busy(false);showError(authErrorMessage(err))}};
+ el("Google").onclick=()=>{if(!needAuth())return;captureName();
+  let p;try{p=googleSignIn()}catch(err){showError(authErrorMessage(err));return}
+  busy(true);
+  p.then(()=>{if(opts.onDone)opts.onDone()})
+   .catch(err=>{busy(false);showError(authErrorMessage(err));
+    if(/popup|operation-not/.test((err&&err.code)||"")){
+     const em=mode==="create"?el("CreateEmail"):el("Email");if(em)em.focus()}})};
+ setMode(mode);
+ return{setMode,getMode:()=>mode};
 }
 const syncConfigured=()=>{const c=CONFIG.FIREBASE_CONFIG||{};return!!(c.apiKey&&c.authDomain&&c.projectId&&c.appId)};
 function syncLabel(){
@@ -2560,14 +2830,8 @@ function profileModal(){
   ?(fbUser?'<p class="small muted" style="margin:6px 0 12px">Signed in as <b style="color:var(--ink)">'+esc(fbUser.email||fbUser.displayName||"")+'</b>. Your entries sync automatically — sign in on another device and your previous logs are there, ready to view and edit.</p>'
     +'<p class="row small" style="margin:0 0 14px"><span class="syncdot" data-sync-dot></span><b data-sync-status>'+esc(syncLabel())+'</b></p>'
     +'<div class="row" style="flex-wrap:wrap"><button class="btn soft" data-act="history">View past logs</button><button class="btn ghost" data-act="signOut">Sign out</button></div>'
-   :'<p class="small muted" style="margin:6px 0 12px">Sign in and your entries follow you to any device — previous logs included, and you can edit past days too. Only you can see your data.</p>'
-    +'<button class="gbtn" id="googleBtn" type="button">'+GOOGLE_ICON+' Continue with Google</button>'
-    +'<div class="row" style="margin:14px 0"><span style="flex:1;height:1px;background:var(--div)"></span><span class="small muted">or with email</span><span style="flex:1;height:1px;background:var(--div)"></span></div>'
-    +'<form id="authForm"><div class="field"><label>Email</label><input class="inp" type="email" required id="authEmail" placeholder="you@example.com" autocomplete="email"></div>'
-    +'<div class="field"><label>Password</label><input class="inp" type="password" required id="authPass" placeholder="At least 6 characters" autocomplete="current-password"></div>'
-    +'<div class="row" style="flex-wrap:wrap"><button class="btn" type="submit" id="signInBtn">Sign in</button>'
-    +'<button class="btn ghost" type="button" id="signUpBtn">Create account</button>'
-    +'<button class="btn ghost" type="button" id="forgotBtn">Forgot password?</button></div></form>')
+   :'<p class="small muted" style="margin:6px 0 14px">Create an account with a password just for Rhythm, or sign in — your entries follow you to any device, previous logs included, and you can edit past days too. Only you can see your data.</p>'
+    +authFormsHTML("auth",{initialMode:"signin"}))
   :'<p class="small muted" style="margin:6px 0 12px">Saved on this device. To sync across devices, add your Firebase web config in the CONFIG block at the top of this file (the setup steps are written there).</p>'
    +'<button class="btn soft" data-act="history">View past logs</button>';
  const age=ageFromDob(S.profile&&S.profile.dob),bmi=bmiInfo();
@@ -2590,29 +2854,10 @@ function profileModal(){
  $("#profileForm").onsubmit=e=>{e.preventDefault();const d=readProfile();if(!d)return;
   saveProfileDetails(d);closeModal();
   toast("Details saved","Hello, "+d.display+" — design, age and BMI updated.","user","var(--lav)","var(--purple)")};
- const authErr=authErrorMessage;
- const gb=$("#googleBtn");
- if(gb)gb.onclick=async()=>{gb.disabled=true;
-  try{await googleSignIn();closeModal()}
-  catch(e){gb.disabled=false;toast("Could not sign in",authErr(e),"x","var(--pinkt)","var(--pink)")}};
- const af=$("#authForm");
- if(af){
-  af.onsubmit=async e=>{e.preventDefault();
-   try{await fbAuth.signInWithEmailAndPassword($("#authEmail").value.trim(),$("#authPass").value);closeModal()}
-   catch(err){toast("Could not sign in",authErr(err),"x","var(--pinkt)","var(--pink)")}};
-  $("#signUpBtn").onclick=async()=>{
-   const email=$("#authEmail").value.trim(),pass=$("#authPass").value;
-   if(!email||!pass){toast("Almost there","Enter an email and a password first.","user","var(--cream)","var(--damb)");return}
-   try{await fbAuth.createUserWithEmailAndPassword(email,pass);closeModal();
-    toast("Account created","Your Rhythm now syncs to any device you sign in on.","spark","var(--mint)","var(--green)")}
-   catch(err){toast("Could not create account",authErr(err),"x","var(--pinkt)","var(--pink)")}};
-  $("#forgotBtn").onclick=async()=>{
-   const email=$("#authEmail").value.trim();
-   if(!email){toast("Enter your email first","Then tap Forgot password and we will email a reset link.","send","var(--cream)","var(--damb)");return}
-   try{await fbAuth.sendPasswordResetEmail(email);
-    toast("Check your email","A password reset link is on its way to "+email,"send","var(--mint)","var(--green)")}
-   catch(err){toast("Could not send reset link",authErr(err),"x","var(--pinkt)","var(--pink)")}};
- }
+ if($("#authCreateForm"))bindAuthForms("auth",{initialMode:"signin",
+  nameFallback:S.name,onDone:closeModal,
+  onError:m=>toast("Could not sign in",m,"x","var(--pinkt)","var(--pink)"),
+  onNotice:m=>toast("Check your email",m,"send","var(--mint)","var(--green)")});
  setSyncStatus(syncStatus);
 }
 function namePrompt(){
@@ -2641,7 +2886,7 @@ const ACTIONS={
  exportBackup:()=>exportBackup(),
  importBackup:()=>$("#importFile").click(),
  restoreBackup:()=>{if(!backup)return;confirmModal("Restore backup?","Your current data will be replaced by the backup from "+new Date(backupAt).toLocaleString("en-IN",{timeZone:TZ})+".","Restore",()=>{S=normalizeState(JSON.parse(JSON.stringify(backup)));persist();renderAll();toast("Backup restored","Welcome back, "+S.name,"reset","var(--mint)","var(--green)")})},
- signOut:async()=>{try{if(fbAuth)await fbAuth.signOut()}catch(e){}fbUser=null;setSyncStatus("signedout");closeModal();showLoginGate();toast("Signed out","Your logs stay safe in your account, ready on any device.","user","var(--lav)","var(--purple)")},
+ signOut:async()=>{try{if(fbAuth)await fbAuth.signOut()}catch(e){}fbUser=null;setSyncStatus("signedout");closeModal();showLoginGate(null,"signin");toast("Signed out","Your logs stay safe in your account, ready on any device.","user","var(--lav)","var(--purple)")},
  hideNotes:()=>{S.notesVisible=false;document.body.classList.remove("notesopen");persist();renderAll()},
  showNotes:()=>{S.notesVisible=true;document.body.classList.add("notesopen");persist();renderAll()},
  cycleWeather:()=>{S.weather=S.weather==="clear"?"cloudy":"clear";persist();renderAll();toast(S.weather==="clear"?"Clear skies":"Clouds rolling in","Chennai · "+(S.weather==="clear"?"29°":"27°"),"sun","var(--cream)","var(--damb)")},
@@ -2909,55 +3154,41 @@ function hideLoader(){const l=$("#loader");if(l){l.style.opacity="0";setTimeout(
 /* Full-screen login gate: shown first whenever Firebase is configured
    and nobody is signed in. There is no skip — signing in is how her
    previous logs load on any device. */
-function showLoginGate(errorMsg){
+function showLoginGate(errorMsg,initialMode){
  if(!syncConfigured())return;
  document.body.classList.add("gated");
  closeModal();closeDrawer();
+ /* First visit: lead with Create account so she sets a password just
+    for Rhythm. Once this device has signed in before (or after
+    signing out), lead with Sign in instead. Both tabs always show. */
+ let mode=initialMode;
+ if(mode!=="create"&&mode!=="signin"){
+  try{mode=localStorage.getItem("rhythm-has-account")==="1"?"signin":"create"}
+  catch(e){mode="create"}}
  const gate=$("#loginGate");
  gate.innerHTML='<div class="gatecard" role="dialog" aria-modal="true" aria-label="Sign in to Rhythm">'
  +'<button class="iconbtn gatetheme" id="gateTheme" data-act="theme" aria-label="'+(S.theme==="dark"?"Switch to light mode":"Switch to dark mode")+'">'+icon(S.theme==="dark"?"sun":"moon")+"</button>"
- +'<div style="text-align:center;margin-bottom:22px"><div class="gate-motif">'+BLOSSOM+'</div><div class="eyebrow" style="color:var(--pink)">Welcome to Rhythm</div>'
+ +'<div style="text-align:center;margin-bottom:20px"><div class="gate-motif">'+BLOSSOM+'</div><div class="eyebrow" style="color:var(--pink)">Welcome to Rhythm</div>'
  +'<div class="serif" style="font-size:44px;line-height:48px;margin:8px 0 6px">Your days, in <em>rhythm.</em></div>'
- +'<p class="muted" style="margin:0 auto;max-width:360px">Sign in and your logs follow you to any device — previous days included, ready to view and edit. Only you can see your data.</p></div>'
- +(errorMsg?'<p class="gateerr" id="gateError">'+esc(errorMsg)+'</p>':'<p class="gateerr" id="gateError" hidden></p>')
- +'<div class="field"><label for="gateName">Your name</label><input class="inp" id="gateName" value="'+esc(S.name||"Kee")+'" placeholder="Kee" autocomplete="name"></div>'
- +'<button class="gbtn" id="gateGoogle" type="button" style="padding:13px">'+GOOGLE_ICON+' Continue with Google</button>'
- +'<div class="row" style="margin:16px 0"><span style="flex:1;height:1px;background:var(--div)"></span><span class="small muted">or with email</span><span style="flex:1;height:1px;background:var(--div)"></span></div>'
- +'<form id="gateForm"><div class="field"><label for="gateEmail">Email</label><input class="inp" type="email" required id="gateEmail" placeholder="you@example.com" autocomplete="email"></div>'
- +'<div class="field"><label for="gatePass">Password</label><input class="inp" type="password" required id="gatePass" placeholder="At least 6 characters" autocomplete="current-password"></div>'
- +'<button class="btn" type="submit" id="gateSignIn" style="width:100%">Sign in</button>'
- +'<div class="row" style="margin-top:10px"><button class="btn ghost" type="button" id="gateSignUp" style="flex:1">Create account</button>'
- +'<button class="btn ghost" type="button" id="gateForgot" style="flex:1">Forgot password?</button></div></form>'
- +'<p class="saveNote" style="text-align:center;margin:16px 0 0">New here? Create an account once, then sign in anywhere to pick up your Rhythm.</p><footer class="crafted" style="margin:26px auto 2px">'+craftedHTML()+'</footer></div>';
+ +'<p class="muted" id="gateSub" style="margin:0 auto;max-width:360px">'
+ +(mode==="create"
+   ?"Create your account with a password made just for Rhythm."
+   :"Welcome back. Sign in with the password you created for Rhythm.")
+ +'</p></div>'
+ +(errorMsg?'<p class="gateerr" id="gateError" role="alert">'+esc(errorMsg)+'</p>'
+           :'<p class="gateerr" id="gateError" role="alert" hidden></p>')
+ +authFormsHTML("gate",{includeName:true,nameValue:S.name||"Kee",initialMode:mode})
+ +'<p class="saveNote" style="text-align:center;margin:16px 0 0">Your logs follow you to any device \u2014 previous days included, ready to view and edit. Only you can see your data.</p>'
+ +'<footer class="crafted" style="margin:26px auto 2px">'+craftedHTML()+'</footer></div>';
  gate.hidden=false;
  hideLoader();
  const errBox=$("#gateError");
- const showErr=m=>{errBox.textContent=m;errBox.hidden=false};
- const captureName=()=>{pendingName=($("#gateName").value.trim()||"Kee")};
- const busy=b=>{["#gateGoogle","#gateSignIn","#gateSignUp","#gateForgot"].forEach(sel=>{const el=$(sel);if(el)el.disabled=b})};
- const needAuth=()=>{if(fbAuth)return true;showErr("Sign-in is still loading — check your connection and try again in a moment.");return false};
- $("#gateGoogle").onclick=async()=>{if(!needAuth())return;captureName();busy(true);
-  try{await googleSignIn()}
-  catch(e){busy(false);showErr(authErrorMessage(e));
-  const em=$("#gateEmail");if(em&&/popup|operation-not/.test((e&&e.code)||""))em.focus()}};
- $("#gateForm").onsubmit=async e=>{e.preventDefault();if(!needAuth())return;captureName();busy(true);
-  try{await fbAuth.signInWithEmailAndPassword($("#gateEmail").value.trim(),$("#gatePass").value)}
-  catch(err){busy(false);showErr(authErrorMessage(err))}};
- $("#gateSignUp").onclick=async()=>{if(!needAuth())return;
-  const email=$("#gateEmail").value.trim(),pass=$("#gatePass").value;
-  if(!email||!pass){showErr("Enter an email and a password first, then tap Create account.");return}
-  captureName();busy(true);
-  try{await fbAuth.createUserWithEmailAndPassword(email,pass);
-   toast("Account created","Your Rhythm now syncs to any device you sign in on.","spark","var(--mint)","var(--green)")}
-  catch(err){busy(false);showErr(authErrorMessage(err))}};
- $("#gateForgot").onclick=async()=>{if(!needAuth())return;
-  const email=$("#gateEmail").value.trim();
-  if(!email){showErr("Enter your email first, then tap Forgot password and we will email a reset link.");return}
-  busy(true);
-  try{await fbAuth.sendPasswordResetEmail(email);busy(false);
-   errBox.style.background="var(--mint)";errBox.style.color="var(--green)";
-   showErr("Check your email — a password reset link is on its way to "+email)}
-  catch(err){busy(false);showErr(authErrorMessage(err))}};
+ const showErr=m=>{errBox.classList.remove("ok");errBox.textContent=m;errBox.hidden=false};
+ const showOk=m=>{errBox.classList.add("ok");errBox.textContent=m;errBox.hidden=false};
+ bindAuthForms("gate",{initialMode:mode,onError:showErr,onNotice:showOk,
+  onMode:m=>{const sub=$("#gateSub");if(sub)sub.textContent=m==="create"
+   ?"Create your account with a password made just for Rhythm."
+   :"Welcome back. Sign in with the password you created for Rhythm."}});
 }
 function hideLoginGate(){
  document.body.classList.remove("gated");
@@ -3021,7 +3252,8 @@ async function initSync(){
   fbAuth.onAuthStateChanged(user=>{
    authReady=true;
    fbUser=user||null;
-   if(user){hideLoginGate();setSyncStatus("saving");renderAll(true);attachDocListener(user)}
+   if(user){try{localStorage.setItem("rhythm-has-account","1")}catch(e){}
+    hideLoginGate();setSyncStatus("saving");renderAll(true);attachDocListener(user)}
    else{if(unsubDoc){unsubDoc();unsubDoc=null}setSyncStatus("signedout");showLoginGate()}
   });
  }catch(e){setSyncStatus("error");
