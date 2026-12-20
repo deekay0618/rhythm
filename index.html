@@ -147,7 +147,7 @@ body.dark .stat::after{background:rgba(255,255,255,.05)}
 #drawerBg{position:absolute;inset:0;background:rgba(12,17,42,.4);backdrop-filter:blur(5px)}
 #drawer{position:absolute;right:16px;top:16px;bottom:16px;width:min(436px,calc(100vw - 24px));background:var(--card);border-radius:24px;box-shadow:0 24px 70px rgba(15,20,50,.28);overflow-y:auto;animation:slidein .33s ease-out}
 @keyframes slidein{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
-#toasts{position:fixed;left:20px;bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:120;display:flex;flex-direction:column;gap:10px}
+#toasts{position:fixed;left:20px;bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:210;display:flex;flex-direction:column;gap:10px}
 .toast{background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadowh);padding:13px 16px;display:flex;gap:12px;align-items:center;width:min(340px,calc(100vw - 40px));animation:toastin .3s ease-out;text-align:left}
 @keyframes toastin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .cmdrow{display:flex;align-items:center;gap:12px;width:100%;padding:8px 10px;border-radius:13px;text-align:left;min-height:48px}
@@ -235,6 +235,15 @@ body.dark .stat::after{background:rgba(255,255,255,.05)}
 body.dark .gbtn{background:#131314;color:#e3e3e3;border-color:#444746}
 .histrow{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--div)}
 .histrow:last-child{border-bottom:0}
+/* login gate (Firebase configured + signed out) */
+body.gated #rail,body.gated #mainwrap,body.gated #notes,body.gated #notesFab,body.gated #bottomnav{display:none!important}
+#loginGate{position:fixed;inset:0;z-index:150;background:linear-gradient(160deg,var(--actnav),var(--bg) 55%,var(--lav));overflow-y:auto;display:grid;place-items:center;padding:24px 16px calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+#loginGate[hidden]{display:none}
+.gatecard{background:var(--card);border:1px solid var(--border);border-radius:28px;box-shadow:var(--shadowh);width:min(440px,100%);padding:34px 32px;animation:pop .35s ease-out}
+.gatecard .inp{font-size:16px;padding:13px 15px}
+.gatecard .btn{padding:13px 20px}
+.gateerr{background:var(--pinkt);color:var(--pink);border-radius:13px;padding:11px 14px;font-size:13px;font-weight:600;margin:0 0 14px}
+@media(max-width:767px){.gatecard{padding:26px 22px}}
 @media(max-width:1279px){#notes{display:none}#notesFab{display:block}body.nonotes #notesFab{display:block}#mainwrap{margin-right:16px}.statrow{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:1023px){.g3{grid-template-columns:1fr 1fr}.hero .inner{flex-direction:column}.dialwrap{align-self:flex-start}}
 @media(max-width:767px){
@@ -259,7 +268,8 @@ body.dark .gbtn{background:#131314;color:#e3e3e3;border-color:#444746}
 </style>
 </head>
 <body>
-<div id="loader"><div style="text-align:center"><div class="serif" style="font-size:34px;margin-bottom:16px">Rhythm</div><div class="dots"><i></i><i></i><i></i></div></div></div>
+<div id="loader"><div style="text-align:center"><div class="serif" style="font-size:34px;margin-bottom:16px">Rhythm</div><div class="dots" style="justify-content:center"><i></i><i></i><i></i></div><div id="loaderSub" class="muted small" style="margin-top:16px"></div></div></div>
+<div id="loginGate" hidden></div>
 <nav id="rail" aria-label="Rhythm sections"></nav>
 <div id="mainwrap"><main id="main"></main></div>
 <aside id="notes" aria-label="Day notes"></aside>
@@ -388,6 +398,18 @@ const LS="rhythm-state-v1", LSB="rhythm-backup-v1";
 let fbAuth=null, fbDb=null, fbUser=null, saveTimer=null, unsubDoc=null;
 let syncStatus="device"; /* device | signedout | saving | synced | offline | error */
 let lastPushedJSON="", applyingRemote=false, firstSnapshotFor=null;
+let authReady=false, pendingName=null; /* login-gate name, applied to a brand-new account */
+const GOOGLE_ICON='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
+function authErrorMessage(e){const m=(e&&e.code)||"";
+ if(m.includes("wrong-password")||m.includes("invalid-credential")||m.includes("user-not-found"))return"That email and password do not match. New here? Tap Create account.";
+ if(m.includes("email-already-in-use"))return"That email already has an account — tap Sign in instead.";
+ if(m.includes("weak-password"))return"Please use a password of at least 6 characters.";
+ if(m.includes("invalid-email"))return"That email address does not look right.";
+ if(m.includes("popup-closed")||m.includes("cancelled-popup"))return"Google sign-in was closed before finishing.";
+ if(m.includes("popup-blocked"))return"Your browser blocked the Google popup. Allow popups for this page and try again.";
+ if(m.includes("unauthorized-domain"))return"This page's domain is not authorised for sign-in yet. Add it in Firebase Authentication settings.";
+ if(m.includes("network"))return"No connection right now. Check your internet and try again.";
+ return(e&&e.message)||"Something went wrong. Try again in a moment."}
 const syncConfigured=()=>{const c=CONFIG.FIREBASE_CONFIG||{};return!!(c.apiKey&&c.authDomain&&c.projectId&&c.appId)};
 function syncLabel(){
  if(!syncConfigured())return"Saved on this device";
@@ -1539,13 +1561,12 @@ function exportBackup(){
  toast("Backup downloaded","Keep the file somewhere safe.","download","var(--mint)","var(--green)");
 }
 function profileModal(){
- const gIcon='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
  const syncBlock=syncConfigured()
   ?(fbUser?'<p class="small muted" style="margin:6px 0 12px">Signed in as <b style="color:var(--ink)">'+esc(fbUser.email||fbUser.displayName||"")+'</b>. Your entries sync automatically — sign in on another device and your previous logs are there, ready to view and edit.</p>'
     +'<p class="row small" style="margin:0 0 14px"><span class="syncdot" data-sync-dot></span><b data-sync-status>'+esc(syncLabel())+'</b></p>'
     +'<div class="row" style="flex-wrap:wrap"><button class="btn soft" data-act="history">View past logs</button><button class="btn ghost" data-act="signOut">Sign out</button></div>'
    :'<p class="small muted" style="margin:6px 0 12px">Sign in and your entries follow you to any device — previous logs included, and you can edit past days too. Only you can see your data.</p>'
-    +'<button class="gbtn" id="googleBtn" type="button">'+gIcon+' Continue with Google</button>'
+    +'<button class="gbtn" id="googleBtn" type="button">'+GOOGLE_ICON+' Continue with Google</button>'
     +'<div class="row" style="margin:14px 0"><span style="flex:1;height:1px;background:var(--div)"></span><span class="small muted">or with email</span><span style="flex:1;height:1px;background:var(--div)"></span></div>'
     +'<form id="authForm"><div class="field"><label>Email</label><input class="inp" type="email" required id="authEmail" placeholder="you@example.com" autocomplete="email"></div>'
     +'<div class="field"><label>Password</label><input class="inp" type="password" required id="authPass" placeholder="At least 6 characters" autocomplete="current-password"></div>'
@@ -1565,15 +1586,7 @@ function profileModal(){
  +'<div class="eyebrow muted" style="margin:24px 0 10px">Danger zone</div>'
  +'<button class="btn danger" data-act="reset">Reset Rhythm to a clean start</button>');
  $("#nameForm").onsubmit=e=>{e.preventDefault();const v=$("#nameInput").value.trim();if(v){S.name=v;S.nameSet=true;persist();renderAll();toast("Name saved","Hello, "+v,"user","var(--lav)","var(--purple)")}closeModal()};
- const authErr=e=>{const m=(e&&e.code)||"";
-  if(m.includes("wrong-password")||m.includes("invalid-credential")||m.includes("user-not-found"))return"That email and password do not match. New here? Tap Create account.";
-  if(m.includes("email-already-in-use"))return"That email already has an account — tap Sign in instead.";
-  if(m.includes("weak-password"))return"Please use a password of at least 6 characters.";
-  if(m.includes("invalid-email"))return"That email address does not look right.";
-  if(m.includes("popup-closed")||m.includes("cancelled-popup"))return"Google sign-in was closed before finishing.";
-  if(m.includes("popup-blocked"))return"Your browser blocked the Google popup. Allow popups for this page and try again.";
-  if(m.includes("network"))return"No connection right now. Check your internet and try again.";
-  return(e&&e.message)||"Something went wrong. Try again in a moment."};
+ const authErr=authErrorMessage;
  const gb=$("#googleBtn");
  if(gb)gb.onclick=async()=>{gb.disabled=true;
   try{await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());closeModal()}
@@ -1599,6 +1612,7 @@ function profileModal(){
  setSyncStatus(syncStatus);
 }
 function namePrompt(){
+ if(syncConfigured())return; /* the login gate asks for the name instead */
  openModal('<div style="text-align:center;padding:8px 4px"><div class="eyebrow" style="color:var(--purple)">Welcome to Rhythm</div><div class="serif" style="font-size:40px;line-height:44px;margin:10px 0">Your days, in <em>rhythm.</em></div><p class="muted" style="max-width:420px;margin:0 auto 20px">A calm planner for tasks, health, money, family, reading and journaling. It starts clean and empty — everything here will be yours.</p>'
  +'<form id="welcomeForm"><input class="inp" id="welcomeName" value="Kee" style="text-align:center;font-size:18px;padding:14px" placeholder="Your name"><button class="btn" style="width:100%;padding:14px;margin-top:14px" type="submit">Start my Rhythm</button></form>'
  +(syncConfigured()&&!fbUser?'<button class="btn ghost" style="width:100%;padding:13px;margin-top:10px" data-act="profile">Already use Rhythm on another device? Sign in</button>':"")
@@ -1621,7 +1635,7 @@ const ACTIONS={
  exportBackup:()=>exportBackup(),
  importBackup:()=>$("#importFile").click(),
  restoreBackup:()=>{if(!backup)return;confirmModal("Restore backup?","Your current data will be replaced by the backup from "+new Date(backupAt).toLocaleString("en-IN",{timeZone:TZ})+".","Restore",()=>{S=normalizeState(JSON.parse(JSON.stringify(backup)));persist();renderAll();toast("Backup restored","Welcome back, "+S.name,"reset","var(--mint)","var(--green)")})},
- signOut:async()=>{try{if(fbAuth)await fbAuth.signOut()}catch(e){}fbUser=null;setSyncStatus("signedout");closeModal();renderAll();toast("Signed out","Your logs stay safe in your account, ready on any device.","user","var(--lav)","var(--purple)")},
+ signOut:async()=>{try{if(fbAuth)await fbAuth.signOut()}catch(e){}fbUser=null;setSyncStatus("signedout");closeModal();showLoginGate();toast("Signed out","Your logs stay safe in your account, ready on any device.","user","var(--lav)","var(--purple)")},
  hideNotes:()=>{S.notesVisible=false;document.body.classList.remove("notesopen");persist();renderAll()},
  showNotes:()=>{S.notesVisible=true;document.body.classList.add("notesopen");persist();renderAll()},
  cycleWeather:()=>{S.weather=S.weather==="clear"?"cloudy":"clear";persist();renderAll();toast(S.weather==="clear"?"Clear skies":"Clouds rolling in","Chennai · "+(S.weather==="clear"?"29°":"27°"),"sun","var(--cream)","var(--damb)")},
@@ -1858,6 +1872,63 @@ window.addEventListener("resize",()=>{document.body.classList.toggle("nonotes",!
 /* ---------- Firebase sync (optional) ---------- */
 function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement("script");
  sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+function hideLoader(){const l=$("#loader");if(l){l.style.opacity="0";setTimeout(()=>l.remove(),420)}}
+/* Full-screen login gate: shown first whenever Firebase is configured
+   and nobody is signed in. There is no skip — signing in is how her
+   previous logs load on any device. */
+function showLoginGate(errorMsg){
+ if(!syncConfigured())return;
+ document.body.classList.add("gated");
+ closeModal();closeDrawer();
+ const gate=$("#loginGate");
+ gate.innerHTML='<div class="gatecard" role="dialog" aria-modal="true" aria-label="Sign in to Rhythm">'
+ +'<div style="text-align:center;margin-bottom:22px"><div class="eyebrow" style="color:var(--purple)">Welcome to Rhythm</div>'
+ +'<div class="serif" style="font-size:44px;line-height:48px;margin:8px 0 6px">Your days, in <em>rhythm.</em></div>'
+ +'<p class="muted" style="margin:0 auto;max-width:360px">Sign in and your logs follow you to any device — previous days included, ready to view and edit. Only you can see your data.</p></div>'
+ +(errorMsg?'<p class="gateerr" id="gateError">'+esc(errorMsg)+'</p>':'<p class="gateerr" id="gateError" hidden></p>')
+ +'<div class="field"><label for="gateName">Your name</label><input class="inp" id="gateName" value="'+esc(S.name||"Kee")+'" placeholder="Kee" autocomplete="name"></div>'
+ +'<button class="gbtn" id="gateGoogle" type="button" style="padding:13px">'+GOOGLE_ICON+' Continue with Google</button>'
+ +'<div class="row" style="margin:16px 0"><span style="flex:1;height:1px;background:var(--div)"></span><span class="small muted">or with email</span><span style="flex:1;height:1px;background:var(--div)"></span></div>'
+ +'<form id="gateForm"><div class="field"><label for="gateEmail">Email</label><input class="inp" type="email" required id="gateEmail" placeholder="you@example.com" autocomplete="email"></div>'
+ +'<div class="field"><label for="gatePass">Password</label><input class="inp" type="password" required id="gatePass" placeholder="At least 6 characters" autocomplete="current-password"></div>'
+ +'<button class="btn" type="submit" id="gateSignIn" style="width:100%">Sign in</button>'
+ +'<div class="row" style="margin-top:10px"><button class="btn ghost" type="button" id="gateSignUp" style="flex:1">Create account</button>'
+ +'<button class="btn ghost" type="button" id="gateForgot" style="flex:1">Forgot password?</button></div></form>'
+ +'<p class="saveNote" style="text-align:center;margin:16px 0 0">New here? Create an account once, then sign in anywhere to pick up your Rhythm.</p></div>';
+ gate.hidden=false;
+ hideLoader();
+ const errBox=$("#gateError");
+ const showErr=m=>{errBox.textContent=m;errBox.hidden=false};
+ const captureName=()=>{pendingName=($("#gateName").value.trim()||"Kee")};
+ const busy=b=>{["#gateGoogle","#gateSignIn","#gateSignUp","#gateForgot"].forEach(sel=>{const el=$(sel);if(el)el.disabled=b})};
+ const needAuth=()=>{if(fbAuth)return true;showErr("Sign-in is still loading — check your connection and try again in a moment.");return false};
+ $("#gateGoogle").onclick=async()=>{if(!needAuth())return;captureName();busy(true);
+  try{await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}
+  catch(e){busy(false);showErr(authErrorMessage(e))}};
+ $("#gateForm").onsubmit=async e=>{e.preventDefault();if(!needAuth())return;captureName();busy(true);
+  try{await fbAuth.signInWithEmailAndPassword($("#gateEmail").value.trim(),$("#gatePass").value)}
+  catch(err){busy(false);showErr(authErrorMessage(err))}};
+ $("#gateSignUp").onclick=async()=>{if(!needAuth())return;
+  const email=$("#gateEmail").value.trim(),pass=$("#gatePass").value;
+  if(!email||!pass){showErr("Enter an email and a password first, then tap Create account.");return}
+  captureName();busy(true);
+  try{await fbAuth.createUserWithEmailAndPassword(email,pass);
+   toast("Account created","Your Rhythm now syncs to any device you sign in on.","spark","var(--mint)","var(--green)")}
+  catch(err){busy(false);showErr(authErrorMessage(err))}};
+ $("#gateForgot").onclick=async()=>{if(!needAuth())return;
+  const email=$("#gateEmail").value.trim();
+  if(!email){showErr("Enter your email first, then tap Forgot password and we will email a reset link.");return}
+  busy(true);
+  try{await fbAuth.sendPasswordResetEmail(email);busy(false);
+   errBox.style.background="var(--mint)";errBox.style.color="var(--green)";
+   showErr("Check your email — a password reset link is on its way to "+email)}
+  catch(err){busy(false);showErr(authErrorMessage(err))}};
+}
+function hideLoginGate(){
+ document.body.classList.remove("gated");
+ const gate=$("#loginGate");gate.hidden=true;gate.innerHTML="";
+ hideLoader();
+}
 function applyRemoteState(remoteState,remoteBackup,remoteBackupAt){
  const jt=$("#journalText"),savedText=jt?jt.value:"";
  const ni=$("#noteInput"),savedNote=ni?ni.value:"";
@@ -1875,7 +1946,8 @@ function attachDocListener(user){
   const first=firstSnapshotFor===user.uid;firstSnapshotFor=null;
   if(snap.metadata.hasPendingWrites){setSyncStatus(navigator.onLine===false?"offline":"saving");return}
   if(!snap.exists||!snap.data()||!snap.data().state){
-   if(first){pushCloud();if(hasLocalData(S))toast("Synced","Your entries are now saved to your account and will follow you.","spark","var(--mint)","var(--green)")}
+   if(first){if(pendingName){S.name=pendingName;S.nameSet=true;pendingName=null;writeLocal();renderAll(true)}
+    pushCloud();if(hasLocalData(S))toast("Synced","Your entries are now saved to your account and will follow you.","spark","var(--mint)","var(--green)")}
    setSyncStatus("synced");return}
   const data=snap.data(),remoteJSON=JSON.stringify(data.state);
   if(remoteJSON===lastPushedJSON||remoteJSON===JSON.stringify(S)){setSyncStatus("synced");return}
@@ -1887,6 +1959,7 @@ function attachDocListener(user){
    applyRemoteState(data.state,data.backup,data.backupAt);
    toast(first?"Synced":"Updated","Your Rhythm followed you here, "+S.name+" — previous logs included.","spark","var(--mint)","var(--green)");
   }
+  if(first&&pendingName){if(!S.nameSet){S.name=pendingName;S.nameSet=true;persist();renderAll(true)}pendingName=null}
   setSyncStatus(snap.metadata.fromCache&&navigator.onLine===false?"offline":"synced");
  },err=>{setSyncStatus("error")});
 }
@@ -1902,17 +1975,17 @@ async function initSync(){
   if(!firebase.apps.length)firebase.initializeApp(CONFIG.FIREBASE_CONFIG);
   fbAuth=firebase.auth();fbDb=firebase.firestore();
   try{await fbDb.enablePersistence({synchronizeTabs:true})}catch(e){/* private mode etc. */}
-  await new Promise(resolve=>{
-   let settled=false;const done=()=>{if(!settled){settled=true;resolve()}};
-   setTimeout(done,5000);
-   fbAuth.onAuthStateChanged(user=>{
-    fbUser=user||null;
-    if(user){setSyncStatus("saving");attachDocListener(user);
-     setTimeout(done,1200)}
-    else{if(unsubDoc){unsubDoc();unsubDoc=null}setSyncStatus("signedout");renderAll(true);done()}
-   });
+  /* The gate decision lives here: the loading screen stays up until
+     Firebase reports the sign-in state, so the app never flashes
+     before login and a saved session goes straight in. */
+  fbAuth.onAuthStateChanged(user=>{
+   authReady=true;
+   fbUser=user||null;
+   if(user){hideLoginGate();setSyncStatus("saving");renderAll(true);attachDocListener(user)}
+   else{if(unsubDoc){unsubDoc();unsubDoc=null}setSyncStatus("signedout");showLoginGate()}
   });
- }catch(e){setSyncStatus("error")/* stay on-device */}
+ }catch(e){setSyncStatus("error");
+  showLoginGate("Could not load sign-in. Check your internet connection, then reload this page to try again.")}
 }
 window.addEventListener("online",()=>{if(fbUser){setSyncStatus("saving");pushCloud()}});
 window.addEventListener("offline",()=>{if(fbUser)setSyncStatus("offline")});
@@ -1920,9 +1993,19 @@ window.addEventListener("offline",()=>{if(fbUser)setSyncStatus("offline")});
 loadLocal();dayRollover();
 const startHash=location.hash.replace("#","");if(VIEWS[startHash])route=startHash;
 focusTimer.left=S.focus.preset*60;
-renderAll();
-initSync().then(()=>{renderAll(true);if(!S.nameSet)namePrompt()});
-setTimeout(()=>{const l=$("#loader");if(l){l.style.opacity="0";setTimeout(()=>l.remove(),420)}if(!S.nameSet&&!$("#overlay").classList.contains("open"))namePrompt()},650);
+if(syncConfigured()){
+ /* Login first: hide the app behind the loading screen until Firebase
+    reports whether a session exists, then gate or app — never both. */
+ document.body.classList.add("gated");
+ const sub=$("#loaderSub");if(sub)sub.textContent="Checking your sign-in…";
+ renderAll();
+ initSync();
+}else{
+ /* No Firebase config: saved on this device, name prompt as before. */
+ renderAll();
+ initSync();
+ setTimeout(()=>{hideLoader();if(!S.nameSet&&!$("#overlay").classList.contains("open"))namePrompt()},650);
+}
 </script>
 </body>
 </html>
