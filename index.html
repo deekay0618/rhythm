@@ -930,6 +930,50 @@ body:not(.male) .crafted .heart{font-style:normal}
  body:not(.male) .ctitle{font-size:19px;line-height:23px}
  body:not(.male) .stat .num{font-size:32px;line-height:34px}
 }
+
+/* ===== Money: balance KPI, centred expense donut, income/expense log ===== */
+.inp{max-width:100%}
+.field{min-width:0}
+input[type="date"].inp{width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;text-align:left}
+input[type="date"].inp::-webkit-date-and-time-value{text-align:left}
+.moneyKpis{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:16px;margin-bottom:16px;align-items:stretch}
+.moneyKpi{text-align:left;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.moneyKpi .num{font-size:34px;line-height:38px;margin:8px 0 3px;white-space:nowrap}
+.moneyKpi.balance .num{font-size:48px;line-height:52px}
+.moneyKpi .sub{color:var(--sec);font-size:12.5px}
+.moneyBudget{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 20px}
+.donutCard{text-align:center}
+.donutCard .ctitle{text-align:left}
+.donutCard .donutSub{text-align:left}
+.donutWrap{display:flex;justify-content:center;align-items:center;width:100%;margin:14px auto 2px}
+.donutSvg{display:block;margin:0 auto;width:min(240px,72vw);height:auto}
+.donutLegend{width:min(360px,100%);margin:12px auto 0;text-align:left}
+.donutLegend .spread{padding:7px 0;border-bottom:1px solid var(--div)}
+.donutLegend .spread:last-child{border-bottom:0}
+.donutEmpty{text-align:center;padding:8px 12px 2px;color:var(--sec)}
+.donutEmpty .blossom{width:34px;height:34px;margin:0 auto 6px}
+.donutEmpty .serif{font-size:21px;color:var(--ink);display:block;margin-bottom:3px}
+.kindSeg{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:14px 0 16px}
+.kindSeg button{min-height:46px;font-size:14.5px}
+.catChips{display:flex;flex-wrap:wrap;gap:8px}
+.addCatChip{border-style:dashed!important}
+.txAmt{white-space:nowrap}
+@media(max-width:767px){
+ .moneyKpis{grid-template-columns:1fr 1fr;gap:12px}
+ .moneyKpi.balance{grid-column:1/-1}
+ .moneyKpi .num{font-size:26px;line-height:30px}
+ .moneyKpi.balance .num{font-size:42px;line-height:46px}
+ #main{padding-bottom:118px}
+ #notesFab{padding:10px 15px;font-size:13px;min-height:44px}
+ body.notesopen #menuBtn,body.notesopen #notesFab{display:none!important}
+ body.sideopen #notesFab{display:none!important}
+ body.scrolled #menuBtn{padding:8px 12px;min-height:42px}
+ body.scrolled #menuLabel{display:none}
+}
+body:has(#overlay.open) #notesFab,body:has(#drawerWrap.open) #notesFab,body.kbopen #notesFab{display:none!important}
+body.male .moneyKpi .num{font-weight:700}
+body.dark:not(.male) .seg button.on,body.dark:not(.male) .chip.on{color:#5b2340}
+.kindSeg button{font-weight:700}
 </style>
 </head>
 <body>
@@ -1085,7 +1129,7 @@ function freshState(name){return{
  profile:{fullName:"",weightKg:null,heightCm:null,dob:"",sex:"",onboarded:false},
  tasks:[],events:[],notes:[],habits:[],mood:{},journal:[],goals:[],trips:[],weekPlans:{},review:{wins:"",lessons:""},
  health:{water:0,waterDate:dkey(),waterLast:"",waterLog:{},steps:0,stepsDate:dkey(),stepsGoal:8000,stepsLog:{},workouts:[],sleep:[],meals:[],weight:[],cycleLast:"",cycleLen:28},
- money:{dailyLimit:0,tx:[],bills:[],jars:[]},
+ money:{dailyLimit:0,tx:[],bills:[],jars:[],customCats:{expense:[],income:[]}},
  family:{people:[],birthdays:[],shared:[],plants:[],chores:[]},
  library:{books:[],cards:[],pagesLog:{},xp:0,cardIdx:0,readGoal:12},
  focus:{sessions:0,minutes:0,log:{},sessionsLog:{},preset:25,date:dkey()}
@@ -1147,6 +1191,12 @@ function normalizeState(p){
  out.focus=Object.assign(base.focus,(p&&p.focus)||{});
  out.profile=Object.assign(base.profile,(p&&p.profile)||{});
  out.mood=out.mood||{};out.weekPlans=out.weekPlans||{};
+ out.money.tx=out.money.tx||[];out.money.bills=out.money.bills||[];out.money.jars=out.money.jars||[];
+ const cc=out.money.customCats||{};
+ const cleanCats=a=>(Array.isArray(a)?a:[]).filter(c=>c&&c.name).map(c=>({name:String(c.name).slice(0,28),
+  color:/^#[0-9a-f]{6}$/i.test(c.color||"")?c.color:"#b8b3cc"}));
+ out.money.customCats={expense:cleanCats(cc.expense),income:cleanCats(cc.income)};
+ out.money.tx.forEach(x=>{if(!x.id)x.id=uid();if(!x.date)x.date=dkey();if(!x.category)x.category=x.amount>0?"Other":"Other"});
  out.health.waterLog=out.health.waterLog||{};out.health.stepsLog=out.health.stepsLog||{};
  out.focus.log=out.focus.log||{};out.focus.sessionsLog=out.focus.sessionsLog||{};
  out.library.pagesLog=out.library.pagesLog||{};
@@ -1204,10 +1254,10 @@ function formModal(o){
  const fields=o.fields.map(f=>{
   const v=f.value??"";
   let input="";
-  if(f.type==="select")input='<select class="inp" name="'+f.name+'">'+f.options.map(op=>'<option value="'+esc(op)+'"'+(op===v?" selected":"")+">"+esc(op)+"</option>").join("")+"</select>";
-  else if(f.type==="textarea")input='<textarea class="inp" name="'+f.name+'" rows="'+(f.rows||3)+'" placeholder="'+esc(f.ph||"")+'">'+esc(v)+"</textarea>";
+  if(f.type==="select")input='<select class="inp" aria-label="'+esc(f.label)+'" name="'+f.name+'">'+f.options.map(op=>'<option value="'+esc(op)+'"'+(op===v?" selected":"")+">"+esc(op)+"</option>").join("")+"</select>";
+  else if(f.type==="textarea")input='<textarea class="inp" aria-label="'+esc(f.label)+'" name="'+f.name+'" rows="'+(f.rows||3)+'" placeholder="'+esc(f.ph||"")+'">'+esc(v)+"</textarea>";
   else if(f.type==="color")input='<div class="row" style="flex-wrap:wrap">'+Object.values(CATS).concat(["#1D8FE1","#EF6582","#F9BA2B"]).filter((v2,i,a)=>a.indexOf(v2)===i).map(c=>'<button type="button" class="swatch" data-c="'+c+'" style="width:38px;height:38px;border-radius:50%;background:'+c+';outline:'+(c===v?"3px solid var(--ink)":"none")+'" aria-label="Colour"></button>').join("")+'<input type="hidden" name="'+f.name+'" value="'+esc(v||"#3451E8")+'"></div>';
-  else input='<input class="inp" name="'+f.name+'" type="'+(f.type||"text")+'" value="'+esc(v)+'" placeholder="'+esc(f.ph||"")+'" '+(f.step?'step="'+f.step+'"':"")+(f.min!==undefined?' min="'+f.min+'"':"")+">";
+  else input='<input class="inp" aria-label="'+esc(f.label)+'" name="'+f.name+'" type="'+(f.type||"text")+'" value="'+esc(v)+'" placeholder="'+esc(f.ph||"")+'" '+(f.step?'step="'+f.step+'"':"")+(f.min!==undefined?' min="'+f.min+'"':"")+">";
   return '<div class="field" '+(f.half?'style="flex:1;min-width:130px"':"")+"><label>"+esc(f.label)+"</label>"+input+"</div>";
  }).join("");
  openModal('<div class="spread" style="margin-bottom:16px"><div><div class="eyebrow" style="color:var(--purple)">'+esc(o.eyebrow||"Rhythm")+'</div><div class="serif" style="font-size:30px;line-height:34px">'+esc(o.title)+'</div></div><button class="iconbtn" data-act="closeModal" aria-label="Close">'+icon("x")+'</button></div><form id="genForm"><div style="display:flex;gap:12px;flex-wrap:wrap">'+fields+'</div><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn" type="submit">'+esc(o.submit||"Save")+"</button></div></form>");
@@ -1653,33 +1703,92 @@ function viewHealth(){
  +'<style>@media(max-width:1023px){#healthRow{grid-template-columns:1fr!important}}</style>';
 }
 /* ---------- Money ---------- */
-const SPEND_CATS=["Food","Transport","Home","Fun","Health","Other"];
-const SPEND_COLORS={Food:"#ff8fab",Transport:"#8fa8ff",Home:"#ffc46b",Fun:"#b79cff",Health:"#4ecfa5",Other:"#b8b3cc",Income:"#63dcb2"};
+let moneyKind="expense", moneyCat="", moneyDraft={amount:"",note:"",date:""};
+const EXPENSE_CATS=["Food","Transport","Home","Fun","Health","Shopping","Bills","Other"];
+const INCOME_CATS=["Salary","Gift","Refund","Other"];
+const SPEND_CATS=EXPENSE_CATS;
+const CAT_COLORS={Food:"#ff8fab",Transport:"#8fa8ff",Home:"#ffc46b",Fun:"#b79cff",Health:"#4ecfa5",Shopping:"#f28bb4",Bills:"#6fc3e7",Other:"#b8b3cc",Salary:"#63dcb2",Gift:"#ffb26b",Refund:"#8fa8ff",Income:"#63dcb2"};
+const SPEND_COLORS=CAT_COLORS;
+function customCats(kind){
+ if(!S.money.customCats)S.money.customCats={expense:[],income:[]};
+ if(!Array.isArray(S.money.customCats[kind]))S.money.customCats[kind]=[];
+ return S.money.customCats[kind];
+}
+function moneyCats(kind){
+ const base=kind==="income"?INCOME_CATS:EXPENSE_CATS;
+ const seen=new Set(base.map(c=>c.toLowerCase()));
+ return base.concat(customCats(kind).map(c=>c.name).filter(n=>n&&!seen.has(String(n).toLowerCase())));
+}
+function catColor(name,kind){
+ const kinds=kind?[kind]:["expense","income"];
+ for(const k of kinds){const f=customCats(k).find(c=>c.name===name);if(f&&/^#[0-9a-f]{6}$/i.test(f.color||""))return f.color}
+ return CAT_COLORS[name]||"#b8b3cc";
+}
+function moneyTotals(){
+ const income=S.money.tx.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0);
+ const expense=S.money.tx.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
+ return {income,expense,balance:income-expense,
+  incomeCount:S.money.tx.filter(t=>t.amount>0).length,
+  expenseCount:S.money.tx.filter(t=>t.amount<0).length};
+}
 function donutSVG(){
- const byCat=SPEND_CATS.map(c=>({c,v:S.money.tx.filter(t=>t.amount<0&&t.category===c).reduce((a,t)=>a-t.amount,0)})).filter(x=>x.v>0);
+ /* expenses only — income never enters the chart or its centre total */
+ const map={};
+ S.money.tx.filter(t=>t.amount<0).forEach(t=>{map[t.category]=(map[t.category]||0)-t.amount});
+ const byCat=Object.keys(map).map(c=>({c,v:map[c]})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
  const total=byCat.reduce((a,x)=>a+x.v,0),R=86,C=110,circ=2*Math.PI*R;let off=0;
- const arcs=total?byCat.map(x=>{const len=x.v/total*circ;const s='<circle cx="'+C+'" cy="'+C+'" r="'+R+'" fill="none" stroke="'+SPEND_COLORS[x.c]+'" stroke-width="34" stroke-linecap="round" stroke-dasharray="'+Math.max(len-5,2)+" "+circ+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 '+C+" "+C+')" style="transition:stroke-dasharray .8s ease-out"><title>'+x.c+" "+inr(x.v)+"</title></circle>";off+=len;return s}).join("")
+ const arcs=total?byCat.map(x=>{const len=x.v/total*circ;const s='<circle cx="'+C+'" cy="'+C+'" r="'+R+'" fill="none" stroke="'+catColor(x.c,"expense")+'" stroke-width="34" stroke-linecap="round" stroke-dasharray="'+Math.max(len-5,2)+" "+circ+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 '+C+" "+C+')" style="transition:stroke-dasharray .8s ease-out"><title>'+esc(x.c)+" "+inr(x.v)+"</title></circle>";off+=len;return s}).join("")
   :'<circle cx="'+C+'" cy="'+C+'" r="'+R+'" fill="none" stroke="var(--track)" stroke-width="34"/>';
- return {svg:'<svg viewBox="0 0 220 220" style="width:220px;max-width:70vw;height:auto">'+arcs+'<text x="'+C+'" y="'+(C-4)+'" text-anchor="middle" font-family="Instrument Serif,Georgia,serif" font-size="34" fill="var(--ink)">'+inr(total)+'</text><text x="'+C+'" y="'+(C+20)+'" text-anchor="middle" font-size="12" fill="var(--ter)">spent in all</text></svg>',byCat,total};
+ const totalTxt=inr(total), fs=totalTxt.length>10?24:totalTxt.length>8?28:34;
+ return {svg:'<svg class="donutSvg" viewBox="0 0 220 220" role="img" aria-label="Expenses by category, total '+totalTxt+'">'+arcs+'<text x="'+C+'" y="'+(C-4)+'" text-anchor="middle" font-family="Instrument Serif,Georgia,serif" font-size="'+fs+'" fill="var(--ink)">'+totalTxt+'</text><text x="'+C+'" y="'+(C+20)+'" text-anchor="middle" font-size="12" fill="var(--ter)">total expenses</text></svg>',byCat,total};
+}
+function catChipsHTML(kind,selected){
+ return moneyCats(kind).map(c=>'<button type="button" class="chip '+(c===selected?"on":"")+'" data-cat="'+esc(c)+'"><span class="dot" style="background:'+catColor(c,kind)+'"></span>'+esc(c)+"</button>").join("")
+  +'<button type="button" class="chip addCatChip" id="addCatBtn" aria-label="Add a new '+kind+' category">+ Add category</button>';
+}
+function addMoneyCategory(kind,after,onCancel){
+ formModal({eyebrow:"Money",title:"Add "+kind+" category",submit:"Add category",fields:[
+  {name:"name",label:"Category name",ph:kind==="income"?"e.g. Freelance":"e.g. Pets"},
+  {name:"color",label:"Colour",type:"color",value:kind==="income"?"#4ecfa5":"#ff8fab"}],
+  onSubmit:d=>{
+   const name=(d.name||"").trim().slice(0,28);if(!name){if(onCancel)onCancel();return}
+   const existing=moneyCats(kind).find(c=>c.toLowerCase()===name.toLowerCase());
+   moneyKind=kind;
+   if(existing){moneyCat=existing;toast("Category already there",existing+" is ready to use","money","var(--cream)","var(--damb)")}
+   else{customCats(kind).push({name,color:/^#[0-9a-f]{6}$/i.test(d.color||"")?d.color:"#b8b3cc"});moneyCat=name;persist();
+    toast("Category added",name+" · "+kind,"money","var(--cream)","var(--damb)")}
+   if(after)after(moneyCat);else renderAll(true);
+  }});
+ if(onCancel)$$("#modalBox [data-act=closeModal]").forEach(b=>b.addEventListener("click",()=>setTimeout(onCancel,0)));
 }
 function viewMoney(){
- const d=donutSVG();
+ const d=donutSVG(), tot=moneyTotals();
  const months=Array.from({length:6},(_,i)=>{const dt=new Date(istNow().getFullYear(),istNow().getMonth()-(5-i),1);const key=dkey(dt).slice(0,7);return{label:MONTHS[dt.getMonth()].slice(0,3),v:S.money.tx.filter(t=>t.date.startsWith(key)&&t.amount<0).reduce((a,t)=>a-t.amount,0)}});
  const maxM=Math.max(...months.map(m=>m.v),1),avgM=months.reduce((a,m)=>a+m.v,0)/6;
  const bills=[...S.money.bills].sort((a,b)=>a.due.localeCompare(b.due));
- return pageHead("Money","Money, <em>without</em> the stress","Rupees in, rupees out — a gentle daily limit, bills on a timeline, and jars that fill as you save.")
- +'<div class="grid g3" style="margin-bottom:20px">'
- +[["Left today",S.money.dailyLimit?inr(leftToday()):"₹0",S.money.dailyLimit?"of "+inr(S.money.dailyLimit)+" daily limit":"No limit set yet","var(--damb)"],["Spent today",inr(spentToday()),S.money.tx.filter(t=>t.date===dkey()&&t.amount<0).length+" spends today","var(--pink)"],["Daily limit",S.money.dailyLimit?inr(S.money.dailyLimit):"—","Tap to change it","var(--blue)"]].map(([l,v,s,c],i)=>'<button class="card" style="text-align:left" '+(i===2?'data-act="setLimit"':"")+'><div class="eyebrow muted">'+l+'</div><div class="serif" style="font-size:40px;color:'+c+'">'+v+'</div><div class="small muted">'+s+"</div></button>").join("")
- +'</div><div class="grid" style="grid-template-columns:1.2fr 1fr" id="moneyRow">'
- +'<section class="card"><div class="ctitle">Where it goes</div><div class="row" style="flex-wrap:wrap;gap:24px;margin-top:12px"><div>'+d.svg+'</div><div style="flex:1;min-width:190px">'
- +(d.byCat.length?d.byCat.map(x=>'<div class="spread" style="padding:7px 0;border-bottom:1px solid var(--div)"><span class="row"><span class="dot" style="background:'+SPEND_COLORS[x.c]+'"></span><b>'+x.c+'</b></span><span class="tnum">'+inr(x.v)+' <span class="muted small">'+Math.round(x.v/d.total*100)+"%</span></span></div>").join("")
-  :emptyState("Nothing spent yet","Log your first spend and the donut fills in.",""))
- +'</div></div></section>'
- +'<section class="card"><div class="ctitle">Log spend</div><form id="spendForm" style="margin-top:14px"><div class="field"><label>Amount (₹)</label><input class="inp" name="amount" type="number" min="1" step="any" placeholder="0" style="font-size:22px;font-family:Instrument Serif,Georgia,serif"></div>'
- +'<div class="field"><label>Category</label><div class="row" style="flex-wrap:wrap" id="spendCats">'+SPEND_CATS.concat(["Income"]).map((c,i)=>'<button type="button" class="chip '+(i===0?"on":"")+'" data-cat="'+c+'"><span class="dot" style="background:'+SPEND_COLORS[c]+'"></span>'+c+"</button>").join("")+'</div></div>'
- +'<div class="frow"><div class="field"><label>Note</label><input class="inp" name="note" placeholder="What was it for?"></div>'
- +'<div class="field"><label>Date</label><input class="inp" name="date" type="date" value="'+dkey()+'"></div></div>' 
- +'<button class="btn" style="width:100%;padding:13px" id="spendBtn" disabled type="submit">Log it</button></form></section></div>'
+ const kind=moneyKind==="income"?"income":"expense";
+ const cats=moneyCats(kind), selCat=cats.includes(moneyCat)?moneyCat:cats[0];
+ const balTxt=(tot.balance<0?"−":"")+inr(Math.abs(tot.balance));
+ const txSorted=S.money.tx.map((t,i)=>({t,i})).sort((a,b)=>String(b.t.date).localeCompare(String(a.t.date))||b.i-a.i).slice(0,14).map(x=>x.t);
+ return pageHead("Money","Money, <em>without</em> the stress","Rupees in, rupees out — income and expenses side by side, bills on a timeline, and jars that fill as you save.")
+ +'<div class="moneyKpis">'
+ +'<section class="card moneyKpi balance"><div class="eyebrow muted">Current balance</div><div class="serif num" style="color:'+(tot.balance<0?"var(--pink)":"var(--green)")+'">'+balTxt+'</div><div class="sub">'+(tot.balance<0?"Expenses are ahead of income":"Total income − total expenses")+"</div></section>"
+ +'<section class="card moneyKpi"><div class="eyebrow muted">Total income</div><div class="serif num" style="color:var(--green)">+'+inr(tot.income)+'</div><div class="sub">'+tot.incomeCount+" income "+(tot.incomeCount===1?"entry":"entries")+"</div></section>"
+ +'<section class="card moneyKpi"><div class="eyebrow muted">Total expenses</div><div class="serif num" style="color:var(--pink)">−'+inr(tot.expense)+'</div><div class="sub">'+tot.expenseCount+" expense "+(tot.expenseCount===1?"entry":"entries")+"</div></section>"
+ +"</div>"
+ +'<div class="moneyBudget"><span class="chip">Left today <b>'+(S.money.dailyLimit?inr(leftToday()):"₹0")+'</b></span><span class="chip">Spent today <b>'+inr(spentToday())+'</b></span><button class="chip" data-act="setLimit">Daily limit <b>'+(S.money.dailyLimit?inr(S.money.dailyLimit):"not set")+'</b> · '+(S.money.dailyLimit?"Change":"Set")+"</button></div>"
+ +'<div class="grid" style="grid-template-columns:1.2fr 1fr" id="moneyRow">'
+ +'<section class="card donutCard"><div class="ctitle">Where it goes</div><div class="small muted donutSub">Expenses by category</div><div class="donutWrap">'+d.svg+"</div>"
+ +(d.byCat.length?'<div class="donutLegend">'+d.byCat.map(x=>'<div class="spread"><span class="row"><span class="dot" style="background:'+catColor(x.c,"expense")+'"></span><b>'+esc(x.c)+'</b></span><span class="tnum">'+inr(x.v)+' <span class="muted small">'+Math.round(x.v/d.total*100)+"%</span></span></div>").join("")+"</div>"
+  :'<div class="donutEmpty">'+motif()+'<span class="serif"><em>Nothing spent yet</em></span>Log your first expense and the donut fills in.</div>')
+ +"</section>"
+ +'<section class="card"><div class="ctitle">Log money</div>'
+ +'<div class="seg kindSeg" id="kindSeg" role="group" aria-label="Income or expense"><button type="button" data-kind="expense" class="'+(kind==="expense"?"on":"")+'">− Expense</button><button type="button" data-kind="income" class="'+(kind==="income"?"on":"")+'">+ Income</button></div>'
+ +'<form id="spendForm"><div class="field"><label>Amount (₹)</label><input class="inp serif" name="amount" aria-label="Amount in rupees" type="number" min="1" step="any" inputmode="decimal" placeholder="0" value="'+esc(moneyDraft.amount)+'" style="font-size:22px"></div>'
+ +'<div class="field"><label id="moneyCatLabel">'+(kind==="income"?"Income":"Expense")+' category</label><div class="catChips" id="spendCats">'+catChipsHTML(kind,selCat)+"</div></div>"
+ +'<div class="field"><label>Note</label><input class="inp" name="note" aria-label="Note" placeholder="What was it for?" value="'+esc(moneyDraft.note)+'"></div>'
+ +'<div class="field"><label>Date</label><input class="inp" name="date" type="date" aria-label="Date" value="'+esc(moneyDraft.date||dkey())+'"></div>'
+ +'<button class="btn" style="width:100%;padding:13px" id="spendBtn" '+(+moneyDraft.amount>0?"":"disabled")+' type="submit">Log '+kind+"</button></form></section></div>"
  +'<div class="grid g2" style="margin-top:20px"><section class="card"><div class="spread"><div class="ctitle">Bills</div><button class="btn soft" data-act="addBill">+ Bill</button></div>'
  +(bills.length?bills.map(b=>'<div class="listrow"><span class="avatar" style="width:38px;height:38px;background:'+(b.paid?"var(--bright)":"var(--amber)")+'">'+esc(b.name.slice(0,1).toUpperCase())+'</span><span style="flex:1"><b class="'+(b.paid?"strike":"")+'" style="display:block;font-size:14px">'+esc(b.name)+'</b><span class="small muted">Due '+fmtDate(b.due)+'</span></span><b class="tnum">'+inr(b.amount)+'</b><span class="pill" style="'+(!b.paid&&b.due<=addDays(dkey(),1)?"background:var(--pinkt);color:var(--pink)":"")+'">'+(b.paid?"Paid":relDays(b.due))+'</span>'+(b.paid?"":'<button class="chip" data-act="payBill" data-id="'+b.id+'">Mark as paid</button>')+'<button class="iconbtn" data-act="delBill" data-id="'+b.id+'">'+icon("trash")+"</button></div>").join("")
   :emptyState("No bills yet","Add rent, phone, subscriptions — due dates will watch themselves.","Add a bill","addBill"))
@@ -1687,12 +1796,12 @@ function viewMoney(){
  +(S.money.jars.length?'<div class="grid g3" style="margin-top:16px">'+S.money.jars.map(j=>{const p=j.target?clamp(j.saved/j.target*100,0,100):0;return '<div style="text-align:center"><div class="jar"><i style="height:'+p+'%"></i></div><b style="display:block;margin-top:10px">'+esc(j.name)+'</b><span class="small muted">'+inr(j.saved)+" / "+inr(j.target)+" · "+Math.round(p)+'%</span><div class="row" style="justify-content:center;margin-top:9px"><button class="chip" data-act="jarAdd" data-id="'+j.id+'">+ Add ₹</button><button class="iconbtn" data-act="delJar" data-id="'+j.id+'">'+icon("trash")+"</button></div></div>"}).join("")+"</div>"
   :emptyState("No jars yet","Name a goal — a trip, a gift, a cushion — and fill it slowly.","Add a jar","addJar"))
  +"</section></div>"
- +'<div class="grid g2" style="margin-top:20px"><section class="card"><div class="ctitle">Last six months</div><div class="small muted">Spending by month · dashed line is the average</div>'
+ +'<div class="grid g2" style="margin-top:20px"><section class="card"><div class="ctitle">Last six months</div><div class="small muted">Expenses by month · dashed line is the average</div>'
  +'<div style="position:relative;margin-top:16px"><div style="position:absolute;left:0;right:0;bottom:'+(30+avgM/maxM*84)+'px;border-top:2px dashed var(--faint)"></div><div class="vbars" style="height:140px">'
  +months.map(m=>'<div class="col"><span class="tnum small" style="font-weight:700;color:var(--ink)">'+(m.v?inr(m.v):"")+'</span><i style="height:'+Math.max(m.v/maxM*88,4)+'%;background:var(--blue)"></i><span>'+m.label+"</span></div>").join("")
- +'</div></div></section><section class="card"><div class="spread"><div class="ctitle">Transactions</div><button class="btn soft" data-act="addTxOn" data-id="'+dkey()+'">+ Log</button></div>' 
- +(S.money.tx.length?[...S.money.tx].reverse().slice(0,14).map(t=>'<div class="listrow">'+tile(t.amount>0?"spark":"money","color-mix(in srgb,"+(SPEND_COLORS[t.category]||"#83889F")+" 15%,transparent)",SPEND_COLORS[t.category]||"#83889F")+'<span style="flex:1;min-width:0"><b style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.note||t.category)+'</b><span class="small muted">'+esc(t.category)+" · "+fmtDate(t.date)+'</span></span><b class="tnum" style="color:'+(t.amount>0?"var(--green)":"var(--ink)")+'">'+(t.amount>0?"+":"−")+inr(Math.abs(t.amount))+'</b><button class="iconbtn" data-act="editTx" data-id="'+t.id+'" aria-label="Edit transaction">'+icon("edit")+'</button><button class="iconbtn" data-act="delTx" data-id="'+t.id+'">'+icon("trash")+"</button></div>").join("")
-  :emptyState("No transactions yet","Everything you log will list here, newest first.",""))
+ +'</div></div></section><section class="card"><div class="spread"><div class="ctitle">Transactions</div><button class="btn soft" data-act="addTxOn" data-id="'+dkey()+'">+ Log</button></div>'
+ +(txSorted.length?txSorted.map(t=>{const col=catColor(t.category,t.amount>0?"income":"expense");return '<div class="listrow">'+tile(t.amount>0?"spark":"money","color-mix(in srgb,"+col+" 15%,transparent)",col)+'<span style="flex:1;min-width:0"><b style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.note||t.category)+'</b><span class="small muted">'+esc(t.category)+" · "+fmtDate(t.date)+'</span></span><b class="tnum txAmt" style="color:'+(t.amount>0?"var(--green)":"var(--pink)")+'">'+(t.amount>0?"+":"−")+inr(Math.abs(t.amount))+'</b><button class="iconbtn" data-act="editTx" data-id="'+t.id+'" aria-label="Edit transaction">'+icon("edit")+'</button><button class="iconbtn" data-act="delTx" data-id="'+t.id+'" aria-label="Delete transaction">'+icon("trash")+"</button></div>"}).join("")
+  :emptyState("No transactions yet","Income and expenses you log will list here, newest first.",""))
  +"</section></div><style>@media(max-width:1023px){#moneyRow{grid-template-columns:1fr!important}}</style>";
 }
 /* ---------- Family ---------- */
@@ -1890,7 +1999,7 @@ function viewHistory(){
  +"</section>"
  /* money */
  +'<section class="card"><div class="spread"><div><div class="ctitle">Money</div><div class="small muted">Spent '+inr(spendFor(k))+(income?" · income "+inr(income):"")+'</div></div><button class="btn soft" data-act="addTxOn" data-id="'+k+'">+ Log</button></div>'
- +(txs.length?txs.map(t=>'<div class="histrow">'+tile(t.amount>0?"spark":"money","color-mix(in srgb,"+(SPEND_COLORS[t.category]||"#83889F")+" 15%,transparent)",SPEND_COLORS[t.category]||"#83889F")
+ +(txs.length?txs.map(t=>'<div class="histrow">'+tile(t.amount>0?"spark":"money","color-mix(in srgb,"+catColor(t.category,t.amount>0?"income":"expense")+" 15%,transparent)",SPEND_COLORS[t.category]||"#83889F")
    +'<span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.note||t.category)+'</b><span class="small muted">'+esc(t.category)+"</span></span>"
    +'<b class="tnum" style="color:'+(t.amount>0?"var(--green)":"var(--ink)")+'">'+(t.amount>0?"+":"−")+inr(Math.abs(t.amount))+"</b>"
    +editBtn("editTx",t.id,"Edit transaction")+delBtn("delTx",t.id,"Delete transaction")+"</div>").join("")
@@ -2069,20 +2178,47 @@ function journalEntryForm(existing,date){
    if(mood)setMoodFor(v.date,mood);
    persist();renderAll(true);toast(existing?"Entry updated":"Entry saved",fmtDate(v.date),"journal","var(--lav)","var(--purple)")}});
 }
-function txForm(existing,date){
- const t=existing||{date:date||dkey(),amount:-100,category:"Food",note:""};
- formModal({eyebrow:"Money",title:existing?"Edit transaction":"Log money",submit:existing?"Save":"Log it",fields:[
-  {name:"amount",label:"Amount (\u20b9)",type:"number",step:"any",value:Math.abs(t.amount),half:1},
-  {name:"kind",label:"Type",type:"select",options:["Spend","Income"],value:t.amount>0?"Income":"Spend",half:1},
-  {name:"category",label:"Category",type:"select",options:SPEND_CATS.concat(["Income"]),value:t.category,half:1},
+function txForm(existing,date,preset){
+ const t=preset||existing||{date:date||dkey(),amount:-100,category:"Food",note:""};
+ const kind0=t.amount>0?"income":"expense";
+ let cats=moneyCats(kind0);
+ if(t.category&&!cats.includes(t.category))cats=[t.category].concat(cats);
+ formModal({eyebrow:"Money",title:existing?"Edit transaction":"Log money",submit:existing?"Save changes":"Log it",fields:[
+  {name:"amount",label:"Amount (₹)",type:"number",step:"any",value:Math.abs(t.amount),half:1},
+  {name:"kind",label:"Type",type:"select",options:["Expense","Income"],value:kind0==="income"?"Income":"Expense",half:1},
+  {name:"category",label:"Category",type:"select",options:cats,value:t.category,half:1},
   {name:"date",label:"Date",type:"date",value:t.date,half:1},
   {name:"note",label:"Note",value:t.note||"",ph:"What was it for?"}],
   onSubmit:d=>{const v=+d.amount;if(!v)return;
-   const val={date:d.date||dkey(),amount:d.kind==="Income"?Math.abs(v):-Math.abs(v),
-    category:d.kind==="Income"?"Income":d.category,note:d.note.trim()||d.category};
+   const income=d.kind==="Income";
+   const val={date:d.date||dkey(),amount:income?Math.abs(v):-Math.abs(v),
+    category:d.category||"Other",note:d.note.trim()||d.category||"Other"};
    if(existing)Object.assign(existing,val);else S.money.tx.push(Object.assign({id:uid()},val));
-   persist();renderAll(true);toast(existing?"Transaction updated":(d.kind==="Income"?"Income logged":"Spend logged"),
-    inr(v)+" \u00b7 "+val.note+" \u00b7 "+fmtDate(val.date),"money","var(--cream)","var(--damb)")}});
+   moneyKind=income?"income":"expense";moneyCat=val.category;
+   persist();renderAll(true);toast(existing?"Transaction updated":(income?"Income logged":"Expense logged"),
+    (income?"+":"−")+inr(v)+" · "+val.note+" · "+fmtDate(val.date),"money","var(--cream)","var(--damb)")}});
+ const kindSel=$('#modalBox select[name="kind"]'), catSel=$('#modalBox select[name="category"]');
+ if(kindSel&&catSel){
+  kindSel.onchange=()=>{
+   const k=kindSel.value==="Income"?"income":"expense";
+   const list=moneyCats(k), cur=catSel.value;
+   catSel.innerHTML=list.map(c=>'<option value="'+esc(c)+'">'+esc(c)+"</option>").join("");
+   catSel.value=list.includes(cur)?cur:list[0];
+  };
+  const addBtn=document.createElement("button");
+  addBtn.type="button";addBtn.className="chip addCatChip";addBtn.textContent="+ Add category";
+  addBtn.style.marginTop="8px";
+  catSel.parentElement.appendChild(addBtn);
+  addBtn.onclick=()=>{
+   const k=kindSel.value==="Income"?"income":"expense";
+   const amt=+($('#modalBox input[name="amount"]').value)||0;
+   const draft={date:$('#modalBox input[name="date"]').value||dkey(),
+    amount:k==="income"?Math.abs(amt):-Math.abs(amt),
+    category:catSel.value,note:$('#modalBox input[name="note"]').value};
+   addMoneyCategory(k,newCat=>txForm(existing,date,Object.assign({},draft,{category:newCat})),
+    ()=>txForm(existing,date,draft));
+  };
+ }
 }
 function mealForm(existing,date){
  const m=existing||{date:date||dkey(),name:"",kcal:"",protein:""};
@@ -2239,7 +2375,7 @@ function commandSearch(){
  const build=()=>{
   const q=inp.value.trim().toLowerCase();cmdItems=[];
   SECTIONS.forEach(([id,label,ic])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Go to",label,ic,run:()=>nav(id)})});
-  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log spend","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Past logs — view & edit previous days","clock",()=>ACTIONS.history({dataset:{}})],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
+  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log income / expense","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Past logs — view & edit previous days","clock",()=>ACTIONS.history({dataset:{}})],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
   acts.forEach(([label,ic,run])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Do",label,ic,run})});
   if(q){
    S.tasks.filter(t=>t.title.toLowerCase().includes(q)).slice(0,4).forEach(t=>cmdItems.push({group:"Tasks",label:t.title,ic:"check",run:()=>nav("today")}));
@@ -2633,6 +2769,9 @@ document.addEventListener("click",e=>{
  const el=e.target.closest("[data-act]");if(!el)return;
  const fn=ACTIONS[el.dataset.act];if(fn){if(el.closest("#sidebar")&&el.dataset.act!=="closeMenu")closeSidebar();el.target=e.target;fn(el,e)}
 });
+document.addEventListener("scroll",()=>document.body.classList.toggle("scrolled",window.scrollY>140),{passive:true});
+document.addEventListener("focusin",e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))document.body.classList.add("kbopen")});
+document.addEventListener("focusout",()=>setTimeout(()=>{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))document.body.classList.remove("kbopen")},60));
 document.addEventListener("keydown",e=>{
  const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
  if(document.body.classList.contains("onboarding"))return;
@@ -2669,13 +2808,32 @@ function bindView(){
  $$(".subform").forEach(f=>f.onsubmit=e=>{e.preventDefault();const inp=f.querySelector("input");const t=S.tasks.find(x=>x.id===f.dataset.id);if(inp.value.trim()&&t){t.subtasks=t.subtasks||[];t.subtasks.push({id:uid(),title:inp.value.trim(),done:false});persist();renderAll(true)}});
  const ft=$("#focusTask");if(ft)ft.onchange=()=>focusTimer.taskId=ft.value;
  const sf=$("#spendForm");
- if(sf){let cat="Food";const amt=sf.querySelector("[name=amount]"),btn=$("#spendBtn");
+ if(sf){let kind=moneyKind==="income"?"income":"expense";
+  const amt=sf.querySelector("[name=amount]"),btn=$("#spendBtn"),
+   noteEl=sf.querySelector("[name=note]"),dateEl=sf.querySelector("[name=date]"),
+   label=$("#moneyCatLabel"),chipsBox=$("#spendCats");
+  const paint=()=>{
+   if(!moneyCats(kind).includes(moneyCat))moneyCat=moneyCats(kind)[0];
+   $$("#kindSeg button").forEach(b=>b.classList.toggle("on",b.dataset.kind===kind));
+   label.textContent=(kind==="income"?"Income":"Expense")+" category";
+   btn.textContent="Log "+kind;
+   chipsBox.innerHTML=catChipsHTML(kind,moneyCat);
+   chipsBox.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{moneyCat=b.dataset.cat;
+    chipsBox.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("on",x===b))});
+   const addBtn=$("#addCatBtn");
+   if(addBtn)addBtn.onclick=()=>{moneyDraft={amount:amt.value,note:noteEl.value,date:dateEl.value};
+    moneyKind=kind;addMoneyCategory(kind)};
+  };
   amt.oninput=()=>btn.disabled=!(+amt.value>0);
-  $$("#spendCats .chip").forEach(b=>b.onclick=()=>{cat=b.dataset.cat;$$("#spendCats .chip").forEach(x=>x.classList.toggle("on",x===b));btn.textContent=cat==="Income"?"Log income":"Log it"});
-  sf.onsubmit=e=>{e.preventDefault();const v=+amt.value;if(!v)return;const note=sf.querySelector("[name=note]").value.trim();
-   const day=sf.querySelector("[name=date]").value||dkey();
-   S.money.tx.push({id:uid(),date:day,amount:cat==="Income"?Math.abs(v):-Math.abs(v),category:cat,note:note||cat});
-   persist();renderAll();toast(cat==="Income"?"Income logged":"Spend logged",inr(v)+" · "+(note||cat)+" · "+fmtDate(day),"money","var(--cream)","var(--damb)")}}
+  $$("#kindSeg button").forEach(b=>b.onclick=()=>{kind=b.dataset.kind;moneyKind=kind;paint()});
+  paint();
+  sf.onsubmit=e=>{e.preventDefault();const v=+amt.value;if(!v)return;
+   const note=noteEl.value.trim(),day=dateEl.value||dkey();
+   const cat=moneyCats(kind).includes(moneyCat)?moneyCat:moneyCats(kind)[0];
+   S.money.tx.push({id:uid(),date:day,amount:kind==="income"?Math.abs(v):-Math.abs(v),category:cat,note:note||cat});
+   moneyKind=kind;moneyCat=cat;moneyDraft={amount:"",note:"",date:day};
+   persist();renderAll(true);
+   toast(kind==="income"?"Income logged":"Expense logged",(kind==="income"?"+":"−")+inr(v)+" · "+(note||cat)+" · "+fmtDate(day),"money","var(--cream)","var(--damb)")}}
  const shf=$("#sharedForm");
  if(shf)shf.onsubmit=e=>{e.preventDefault();const inp=$("#sharedInput");if(!inp.value.trim())return;S.family.shared.push({id:uid(),title:inp.value.trim(),qty:"",done:false});persist();renderAll(true)};
  $$(".packform").forEach(f=>f.onsubmit=e=>{e.preventDefault();const inp=f.querySelector("input");const t=S.trips.find(x=>x.id===f.dataset.id);if(inp.value.trim()&&t){t.packing=t.packing||[];t.packing.push({id:uid(),title:inp.value.trim(),done:false});persist();renderAll(true)}});
