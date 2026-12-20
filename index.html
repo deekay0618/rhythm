@@ -1147,11 +1147,29 @@ function authErrorMessage(e){const m=(e&&e.code)||"";
  if(m.includes("email-already-in-use"))return"That email already has an account — tap Sign in instead.";
  if(m.includes("weak-password"))return"Please use a password of at least 6 characters.";
  if(m.includes("invalid-email"))return"That email address does not look right.";
- if(m.includes("popup-closed")||m.includes("cancelled-popup"))return"Google sign-in was closed before finishing.";
- if(m.includes("popup-blocked"))return"Your browser blocked the Google popup. Allow popups for this page and try again.";
- if(m.includes("unauthorized-domain"))return"This page's domain is not authorised for sign-in yet. Add it in Firebase Authentication settings.";
+ if(m.includes("operation-not-allowed"))return"This sign-in option is not enabled yet. Please sign in with email below, or enable it in Firebase Authentication \u2192 Sign-in method.";
+ if(m.includes("operation-not-supported")||m.includes("web-storage-unsupported"))return"Google sign-in is not supported in this browser view. Open Rhythm in Safari or Chrome \u2014 not inside WhatsApp or Instagram \u2014 or sign in with email below.";
+ if(m.includes("popup-closed")||m.includes("cancelled-popup"))return"Google sign-in was closed before finishing. Try again, or sign in with email below.";
+ if(m.includes("popup-blocked"))return"Your browser blocked the Google sign-in window. Allow popups for this page and try again, or sign in with email below.";
+ if(m.includes("unauthorized-domain"))return"This site is not authorised for sign-in yet. Add its domain in Firebase Authentication \u2192 Settings \u2192 Authorized domains, or sign in with email below.";
+ if(m.includes("account-exists-with-different-credential"))return"An account already exists with this email using a different sign-in method. Sign in with email below.";
+ if(m.includes("too-many-requests"))return"Too many attempts. Please wait a little, then try again.";
+ if(m.includes("user-disabled"))return"This account has been disabled.";
  if(m.includes("network"))return"No connection right now. Check your internet and try again.";
- return(e&&e.message)||"Something went wrong. Try again in a moment."}
+ return"Something went wrong signing in. Try again in a moment, or sign in with email below."}
+/* Google sign-in MUST use a popup, never a redirect: on iOS Safari the
+   auth handler lives on a different domain (rhythm-9f2e7.firebaseapp.com)
+   than the app (deekay0618.github.io), so signInWithRedirect loses its
+   sessionStorage state to storage partitioning and strands the user on
+   Firebase's blank "missing initial state" page. The popup returns via
+   postMessage and stays in-app, where errors can be shown friendly.
+   Call this synchronously from the click handler \u2014 awaiting anything
+   first loses the user gesture and iOS blocks the popup. */
+function googleSignIn(){
+ const provider=new firebase.auth.GoogleAuthProvider();
+ provider.setCustomParameters({prompt:"select_account"});
+ return fbAuth.signInWithPopup(provider);
+}
 const syncConfigured=()=>{const c=CONFIG.FIREBASE_CONFIG||{};return!!(c.apiKey&&c.authDomain&&c.projectId&&c.appId)};
 function syncLabel(){
  if(!syncConfigured())return"Saved on this device";
@@ -2575,7 +2593,7 @@ function profileModal(){
  const authErr=authErrorMessage;
  const gb=$("#googleBtn");
  if(gb)gb.onclick=async()=>{gb.disabled=true;
-  try{await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());closeModal()}
+  try{await googleSignIn();closeModal()}
   catch(e){gb.disabled=false;toast("Could not sign in",authErr(e),"x","var(--pinkt)","var(--pink)")}};
  const af=$("#authForm");
  if(af){
@@ -2919,8 +2937,9 @@ function showLoginGate(errorMsg){
  const busy=b=>{["#gateGoogle","#gateSignIn","#gateSignUp","#gateForgot"].forEach(sel=>{const el=$(sel);if(el)el.disabled=b})};
  const needAuth=()=>{if(fbAuth)return true;showErr("Sign-in is still loading — check your connection and try again in a moment.");return false};
  $("#gateGoogle").onclick=async()=>{if(!needAuth())return;captureName();busy(true);
-  try{await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}
-  catch(e){busy(false);showErr(authErrorMessage(e))}};
+  try{await googleSignIn()}
+  catch(e){busy(false);showErr(authErrorMessage(e));
+  const em=$("#gateEmail");if(em&&/popup|operation-not/.test((e&&e.code)||""))em.focus()}};
  $("#gateForm").onsubmit=async e=>{e.preventDefault();if(!needAuth())return;captureName();busy(true);
   try{await fbAuth.signInWithEmailAndPassword($("#gateEmail").value.trim(),$("#gatePass").value)}
   catch(err){busy(false);showErr(authErrorMessage(err))}};
@@ -2992,6 +3011,9 @@ async function initSync(){
   if(!window.firebase)throw new Error("sdk");
   if(!firebase.apps.length)firebase.initializeApp(CONFIG.FIREBASE_CONFIG);
   fbAuth=firebase.auth();fbDb=firebase.firestore();
+  /* Keep the session on this device across visits (set once here, not in
+     a click handler, so the Google popup keeps its user gesture). */
+  try{await fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
   try{await fbDb.enablePersistence({synchronizeTabs:true})}catch(e){/* private mode etc. */}
   /* The gate decision lives here: the loading screen stays up until
      Firebase reports the sign-in state, so the app never flashes
