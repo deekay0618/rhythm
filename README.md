@@ -4,19 +4,30 @@ A calm personal life planner — Today, Calendar, Plans, Health, Money, Family, 
 
 - Clean empty start, no mock data. Enter your name on first open.
 - Currency in rupees (₹). Chennai / IST clock.
+- Past Logs: view and edit any past day's journal, mood, health, money, tasks and notes.
 - Reset always asks for confirmation and backs up first, with restore and export/import.
-- Works on-device out of the box (localStorage). Add Supabase config for email sign-in and cross-device sync.
+- Works on-device out of the box. Add Firebase config for sign-in and cross-device sync: sign in on another device and previous logs appear, live-updating.
 
 ## Host on GitHub Pages
 
 Repo Settings → Pages → Source: Deploy from a branch → Branch `main`, folder `/ (root)`.
 Your site: `https://YOUR-USERNAME.github.io/rhythm/`
 
-## Enable sync (Supabase, free)
+## Enable sync (Firebase, free)
 
-1. Create a project at supabase.com named `rhythm`.
-2. SQL Editor → run `supabase.sql` from this repo.
-3. Authentication → URL Configuration: set Site URL and Redirect URL to your Pages URL.
-4. Project Settings → API: copy Project URL and anon/publishable key into the `CONFIG` block at the top of the script in `index.html` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`). These are public values; Row Level Security protects each person's data. Never commit the `service_role` key or database password.
+1. Create a project at console.firebase.google.com named `rhythm`; add a Web app and copy its `firebaseConfig` values into the `CONFIG` block at the top of the script in `index.html`. The web apiKey is a public identifier; security rules protect each person's data. Never commit any private key.
+2. Authentication: enable Email/Password and Google; add your Pages domain under Authorized domains.
+3. Firestore Database: create in Production mode; publish these rules:
 
-Each signed-in person gets one private row; their name and entries follow them to any device where they sign in with the same email.
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+Each signed-in person gets one private document `users/{uid}` holding their name, full state including past logs, and backup.

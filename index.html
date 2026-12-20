@@ -220,6 +220,21 @@ body.dark .stat::after{background:rgba(255,255,255,.05)}
 #loader i:nth-child(2){background:var(--purple);animation-delay:.14s}#loader i:nth-child(3){background:var(--coral);animation-delay:.28s}
 @keyframes bounce{from{transform:translateY(0);opacity:.5}to{transform:translateY(-13px);opacity:1}}
 .saveNote{font-size:11.5px;color:var(--ter)}
+.syncdot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.histstrip{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 10px}
+.daychip{flex:1 1 52px;max-width:76px;padding:10px 4px;border-radius:16px;border:1px solid var(--border);background:var(--card);text-align:center;color:var(--sec)}
+.daychip b{display:block;font-size:16px;color:var(--ink)}
+.daychip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.daychip.on b{color:#fff}
+.daychip .hdot{width:7px;height:7px;border-radius:50%;background:var(--coral);display:inline-block;margin-top:5px}
+.daychip .hdot.none{background:transparent}
+.logdot{width:7px;height:7px;border-radius:50%;background:var(--coral);display:inline-block;margin:2px 2px 0 0}
+.stepper{display:inline-flex;align-items:center;gap:10px}
+.stepper button{width:38px;height:38px;border-radius:50%;background:var(--track);font-size:19px;font-weight:700;display:grid;place-items:center}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px;border-radius:999px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-weight:600;font-size:14px}
+body.dark .gbtn{background:#131314;color:#e3e3e3;border-color:#444746}
+.histrow{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--div)}
+.histrow:last-child{border-bottom:0}
 @media(max-width:1279px){#notes{display:none}#notesFab{display:block}body.nonotes #notesFab{display:block}#mainwrap{margin-right:16px}.statrow{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:1023px){.g3{grid-template-columns:1fr 1fr}.hero .inner{flex-direction:column}.dialwrap{align-self:flex-start}}
 @media(max-width:767px){
@@ -257,17 +272,48 @@ body.dark .stat::after{background:rgba(255,255,255,.05)}
 <script>
 "use strict";
 /* ============================================================
-   RHYTHM — CONFIG (GitHub Pages + Supabase)
-   Paste your Supabase Project URL and anon / publishable key
-   below to turn on email sign-in + cross-device sync.
-   Both values are safe in a public page: Row Level Security
-   on public.rhythm_state means each signed-in person can only
-   read/write their own row. NEVER put a service_role / secret
-   key here. Leave empty to run saved-on-this-device only.
+   RHYTHM — CONFIG (GitHub Pages + Firebase)
+   Paste your Firebase WEB config below to turn on sign-in +
+   cross-device sync. Firebase console -> Project settings ->
+   Your apps -> Web app -> "Config". These values are public
+   identifiers, safe in a public page: Firestore Security
+   Rules are what protect each person's data (see below).
+   NEVER put a service-account / private key in this file.
+   Leave the values empty to run saved-on-this-device only
+   (no third-party scripts are loaded at all).
+
+   SETUP (once, in the Firebase console):
+   1. Create a project, add a Web app, paste its config here.
+   2. Authentication -> Sign-in method: enable
+      "Email/Password" and "Google".
+   3. Authentication -> Settings -> Authorized domains:
+      add your GitHub Pages domain (e.g. deekay0618.github.io).
+   4. Firestore Database -> create database (production mode),
+      then Rules tab -> paste exactly:
+
+      rules_version = '2';
+      service cloud.firestore {
+        match /databases/{database}/documents {
+          match /users/{uid} {
+            allow read, write: if request.auth != null
+                               && request.auth.uid == uid;
+          }
+        }
+      }
+
+      That means: she signs in, and only she can ever read or
+      write her own document (users/{her-uid}). Nobody else
+      with the public link can see her logs.
    ============================================================ */
 const CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  FIREBASE_CONFIG: {
+    apiKey: "",
+    authDomain: "",
+    projectId: "",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  }
 };
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -330,30 +376,92 @@ const tile=(n,bg,fg)=>'<span class="tile" style="background:'+bg+';color:'+fg+'"
 function freshState(name){return{
  name:name||"Kee",nameSet:false,theme:"light",sky:"auto",weather:"clear",notesVisible:true,
  tasks:[],events:[],notes:[],habits:[],mood:{},journal:[],goals:[],trips:[],weekPlans:{},review:{wins:"",lessons:""},
- health:{water:0,waterDate:dkey(),waterLast:"",steps:0,stepsDate:dkey(),stepsGoal:8000,stepsLog:{},workouts:[],sleep:[],meals:[],weight:[],cycleLast:"",cycleLen:28},
+ health:{water:0,waterDate:dkey(),waterLast:"",waterLog:{},steps:0,stepsDate:dkey(),stepsGoal:8000,stepsLog:{},workouts:[],sleep:[],meals:[],weight:[],cycleLast:"",cycleLen:28},
  money:{dailyLimit:0,tx:[],bills:[],jars:[]},
  family:{people:[],birthdays:[],shared:[],plants:[],chores:[]},
  library:{books:[],cards:[],pagesLog:{},xp:0,cardIdx:0,readGoal:12},
- focus:{sessions:0,minutes:0,log:{},preset:25,date:dkey()}
+ focus:{sessions:0,minutes:0,log:{},sessionsLog:{},preset:25,date:dkey()}
 }}
 let S=freshState();
 let backup=null, backupAt="";
 const LS="rhythm-state-v1", LSB="rhythm-backup-v1";
-let sb=null, sbUser=null, saveTimer=null;
-const syncConfigured=()=>!!(CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY);
-function saveNoteText(){if(syncConfigured())return sbUser?("Synced · "+sbUser.email):"Sign in to sync across devices";return"Saved on this device"}
-function persist(){
- if(syncConfigured()&&sb&&sbUser){clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,700);return}
- try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+let fbAuth=null, fbDb=null, fbUser=null, saveTimer=null, unsubDoc=null;
+let syncStatus="device"; /* device | signedout | saving | synced | offline | error */
+let lastPushedJSON="", applyingRemote=false, firstSnapshotFor=null;
+const syncConfigured=()=>{const c=CONFIG.FIREBASE_CONFIG||{};return!!(c.apiKey&&c.authDomain&&c.projectId&&c.appId)};
+function syncLabel(){
+ if(!syncConfigured())return"Saved on this device";
+ if(!fbUser)return"Sign in to sync across devices";
+ const who=fbUser.email||fbUser.displayName||"your account";
+ if(syncStatus==="saving")return"Saving\u2026";
+ if(syncStatus==="offline")return"Offline \u00b7 will sync when you reconnect";
+ if(syncStatus==="error")return"Sync problem \u00b7 saved on this device";
+ return"Synced \u00b7 "+who;
 }
-async function pushCloud(){if(!sb||!sbUser)return;try{await sb.from("rhythm_state").upsert({user_id:sbUser.id,display_name:S.name,state:S,backup:backup,updated_at:new Date().toISOString()})}catch(e){}}
-function loadLocal(){try{const raw=localStorage.getItem(LS);if(raw){const p=JSON.parse(raw);S=Object.assign(freshState(p.name),p);S.health=Object.assign(freshState().health,p.health||{});S.money=Object.assign(freshState().money,p.money||{});S.family=Object.assign(freshState().family,p.family||{});S.library=Object.assign(freshState().library,p.library||{});S.focus=Object.assign(freshState().focus,p.focus||{})}
+function saveNoteText(){return syncLabel()}
+function setSyncStatus(st){syncStatus=st;$$("[data-sync-status]").forEach(el=>{el.textContent=syncLabel()});
+ $$("[data-sync-dot]").forEach(el=>{el.style.background=st==="synced"?"var(--bright)":st==="saving"?"var(--amber)":st==="offline"||st==="error"?"var(--pink)":"var(--faint)"})}
+function writeLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function persist(){
+ writeLocal();
+ if(syncConfigured()&&fbDb&&fbUser){setSyncStatus(navigator.onLine===false?"offline":"saving");
+  clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,700)}
+}
+async function pushCloud(){
+ if(!fbDb||!fbUser)return;
+ const payload={displayName:S.name,state:JSON.parse(JSON.stringify(S)),
+  backup:backup?JSON.parse(JSON.stringify(backup)):null,backupAt:backupAt||"",
+  updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+ lastPushedJSON=JSON.stringify(payload.state);
+ try{await fbDb.collection("users").doc(fbUser.uid).set(payload,{merge:true});
+  if(syncStatus!=="offline")setSyncStatus("synced")}
+ catch(e){setSyncStatus(navigator.onLine===false?"offline":"error")}
+}
+function normalizeState(p){
+ const base=freshState(p&&p.name);
+ const out=Object.assign(base,p||{});
+ out.health=Object.assign(base.health,(p&&p.health)||{});
+ out.money=Object.assign(base.money,(p&&p.money)||{});
+ out.family=Object.assign(base.family,(p&&p.family)||{});
+ out.library=Object.assign(base.library,(p&&p.library)||{});
+ out.focus=Object.assign(base.focus,(p&&p.focus)||{});
+ out.mood=out.mood||{};out.weekPlans=out.weekPlans||{};
+ out.health.waterLog=out.health.waterLog||{};out.health.stepsLog=out.health.stepsLog||{};
+ out.focus.log=out.focus.log||{};out.focus.sessionsLog=out.focus.sessionsLog||{};
+ out.library.pagesLog=out.library.pagesLog||{};
+ const t=dkey();
+ if(out.health.waterDate===t&&out.health.water&&out.health.waterLog[t]===undefined)out.health.waterLog[t]=out.health.water;
+ if(out.focus.date===t&&out.focus.sessions&&out.focus.sessionsLog[t]===undefined)out.focus.sessionsLog[t]=out.focus.sessions;
+ (out.habits||[]).forEach(h=>{h.log=h.log||{};if(h.doneDate)h.log[h.doneDate]=true;
+  if(h.done&&!h.doneDate)h.log[t]=true;h.done=!!h.log[t];h.streak=habitStreak(h)});
+ (out.tasks||[]).forEach(x=>{if(!x.date)x.date=x.due||t});
+ (out.notes||[]).forEach(x=>{if(!x.date)x.date=t;if(!x.id)x.id=uid()});
+ (out.health.workouts||[]).forEach(x=>{if(!x.date)x.date=t;if(!x.id)x.id=uid()});
+ (out.health.meals||[]).forEach(x=>{if(!x.id)x.id=uid()});
+ (out.health.sleep||[]).forEach(x=>{if(!x.id)x.id=uid()});
+ (out.health.weight||[]).forEach(x=>{if(!x.id)x.id=uid()});
+ return out;
+}
+function habitStreak(h){let n=0,k=dkey();if(!(h.log&&h.log[k]))k=addDays(k,-1);
+ while(h.log&&h.log[k]){n++;k=addDays(k,-1)}return n}
+function hasLocalData(st){
+ return!!((st.tasks||[]).length||(st.events||[]).length||(st.notes||[]).length||(st.journal||[]).length
+  ||(st.habits||[]).length||(st.goals||[]).length||(st.trips||[]).length
+  ||Object.keys(st.mood||{}).length||((st.money||{}).tx||[]).length
+  ||((st.library||{}).books||[]).length||((st.health||{}).meals||[]).length
+  ||((st.health||{}).sleep||[]).length||(st.health||{}).water||(st.health||{}).steps
+  ||(st.focus||{}).minutes||Object.keys((st.focus||{}).log||{}).length);
+}
+function loadLocal(){try{const raw=localStorage.getItem(LS);if(raw)S=normalizeState(JSON.parse(raw));
  const b=localStorage.getItem(LSB);if(b){const bp=JSON.parse(b);backup=bp.state;backupAt=bp.at}}catch(e){}}
 function dayRollover(){const t=dkey();
- if(S.health.waterDate!==t){S.health.water=0;S.health.waterDate=t;S.health.waterLast=""}
- if(S.health.stepsDate!==t){if(S.health.steps)S.health.stepsLog[S.health.stepsDate]=S.health.steps;S.health.steps=0;S.health.stepsDate=t}
- if(S.focus.date!==t){S.focus.sessions=0;S.focus.minutes=0;S.focus.date=t}
- S.habits.forEach(h=>{if(h.doneDate&&h.doneDate!==t)h.done=false});
+ if(S.health.waterDate!==t){if(S.health.water)S.health.waterLog[S.health.waterDate]=S.health.water;
+  S.health.water=S.health.waterLog[t]||0;S.health.waterDate=t;S.health.waterLast=""}
+ if(S.health.stepsDate!==t){if(S.health.steps)S.health.stepsLog[S.health.stepsDate]=S.health.steps;
+  S.health.steps=S.health.stepsLog[t]||0;S.health.stepsDate=t}
+ if(S.focus.date!==t){if(S.focus.sessions)S.focus.sessionsLog[S.focus.date]=S.focus.sessions;
+  S.focus.sessions=S.focus.sessionsLog[t]||0;S.focus.minutes=S.focus.log[t]||0;S.focus.date=t}
+ S.habits.forEach(h=>{h.done=!!(h.log&&h.log[t]);h.streak=habitStreak(h)});
 }
 /* derived */
 const todayEvents=()=>S.events.filter(e=>e.date===dkey()).sort((a,b)=>mins(a.start)-mins(b.start));
@@ -395,6 +503,7 @@ function renderRail(){
  $("#rail").innerHTML='<button class="plus" data-act="quickAdd" aria-label="Quick add">+<span class="tip" style="display:none"></span></button>'
  +'<button class="railbtn" data-act="command" aria-label="Search">'+icon("search")+'<span class="tip">Search and commands (⌘K)</span></button><div class="raildiv"></div>'
  +SECTIONS.map(([id,label,ic])=>'<button class="railbtn '+(route===id?"on":"")+'" data-act="nav" data-id="'+id+'" aria-label="'+label+'">'+icon(ic)+'<span class="tip">'+label+"</span></button>").join("")
+ +'<div class="raildiv"></div><button class="railbtn '+(route==="history"?"on":"")+'" data-act="history" aria-label="Past logs">'+icon("clock")+'<span class="tip">Past logs</span></button>'
  +'<div class="railsp"></div>'
  +'<button class="railbtn" data-act="profile" aria-label="Profile">'+icon("user")+'<span class="tip">'+esc(S.name)+" · profile</span></button>"
  +'<button class="railbtn" data-act="theme" aria-label="Dark mode">'+icon(S.theme==="dark"?"sun":"moon")+'<span class="tip">'+(S.theme==="dark"?"Light mode":"Dark mode")+"</span></button>"
@@ -419,7 +528,7 @@ function renderNotes(){
  +(upcoming.length?upcoming.map(e=>{const cd=e.date===dkey()?(mins(e.start)>nowM?"in "+dur(mins(e.start)-nowM):"now"):relDays(e.date);return '<button class="nextcard" style="--c:'+(e.color||CATS[e.category]||"#3451E8")+'" data-act="openEvent" data-id="'+e.id+'"><span style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(e.title)+'</b><span class="small muted">'+(e.date===dkey()?"Today":fmtDate(e.date))+" · "+e.start+"–"+e.end+(e.where?" · "+esc(e.where):"")+'</span></span><span class="pill tnum">'+icon("clock","width:12px;height:12px;vertical-align:-2px")+" "+cd+"</span></button>"}).join("")
    :emptyState("Nothing coming up","Add an event and it will appear here with a countdown.","Add event","addEvent"))
  +'<div class="eyebrow muted" style="margin:20px 0 10px">Notes</div>'
- +(S.notes.length?'<div class="notebox">'+[...S.notes].reverse().slice(0,12).map(n=>'<div class="noterow"><span class="small muted tnum" style="width:42px;flex:none;padding-top:2px">'+esc(n.time)+'</span><span style="flex:1;font-size:13.5px;line-height:19px">'+esc(n.text)+'</span><button class="iconbtn" style="width:30px;height:30px" data-act="delNote" data-id="'+n.id+'" aria-label="Delete note">'+icon("trash")+"</button></div>").join("")+"</div>"
+ +(S.notes.length?'<div class="notebox">'+[...S.notes].reverse().slice(0,12).map(n=>'<div class="noterow"><span class="small muted tnum" style="width:42px;flex:none;padding-top:2px">'+esc(n.time)+'</span><span style="flex:1;font-size:13.5px;line-height:19px">'+esc(n.text)+'</span><button class="iconbtn" style="width:30px;height:30px" data-act="editNote" data-id="'+n.id+'" aria-label="Edit note">'+icon("edit")+'</button><button class="iconbtn" style="width:30px;height:30px" data-act="delNote" data-id="'+n.id+'" aria-label="Delete note">'+icon("trash")+"</button></div>").join("")+"</div>"
    :'<p class="muted small" style="margin:0">No notes yet. Jot the first one below.</p>')
  +'<div class="eyebrow muted" style="margin:22px 0 10px">Today so far</div><div class="minitiles">'
  +mini.map(([l,v,p,c])=>'<div class="minitile">'+ring(p,c,44)+"<b>"+v+"</b><span>"+l+"</span></div>").join("")+"</div>"
@@ -542,6 +651,7 @@ function taskRow(t,i){
  +'<button class="iconbtn" data-act="expandTask" data-id="'+t.id+'" aria-label="Steps" style="transform:rotate('+(expandedTask===t.id?90:0)+'deg)">'+icon("chev")+"</button></div>"
  +(expandedTask===t.id?'<div style="padding:0 8px 14px 42px">'+subs.map(s=>'<div class="row" style="padding:5px 0"><button class="check '+(s.done?"done":"")+'" style="width:19px;height:19px;min-height:19px;font-size:11px" data-act="toggleSub" data-id="'+t.id+'" data-sub="'+s.id+'">'+(s.done?"✓":"")+'</button><span class="'+(s.done?"strike":"")+'" style="flex:1">'+esc(s.title)+'</span><button class="iconbtn" style="width:28px;height:28px" data-act="delSub" data-id="'+t.id+'" data-sub="'+s.id+'">'+icon("trash")+"</button></div>").join("")
    +(t.note?'<p class="small muted" style="margin:6px 0">'+esc(t.note)+"</p>":"")
+   +'<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="chip" data-act="editTask" data-id="'+t.id+'">'+icon("edit","width:14px;height:14px")+' Edit task</button>'+(t.date?'<span class="small muted">'+fmtDate(t.date)+(t.due?" · due "+fmtDate(t.due):"")+"</span>":"")+'</div>'
    +'<form class="row subform" data-id="'+t.id+'" style="margin-top:8px"><input class="inp" placeholder="Add a step…" style="padding:8px 12px"><button class="btn soft" type="submit">Add step</button></form></div>':"")
  +"</div>";
 }
@@ -629,6 +739,7 @@ function viewCalendar(){
    cells+='<button class="calcell '+(dim?"dim":"")+(k===dkey()?" today":"")+(k===calSel?" sel":"")+'" data-act="calDay" data-id="'+k+'"><span class="caldate">'+parseKey(k).getDate()+"</span>"
    +evs.slice(0,3).map(e=>'<span class="evpill" style="background:'+(e.color||CATS[e.category]||"#3451E8")+'">'+e.start+" "+esc(e.title)+"</span>").join("")
    +evs.slice(0,4).map(e=>'<span class="caldot" style="background:'+(e.color||CATS[e.category]||"#3451E8")+'"></span>').join("")
+   +(dayHasLogs(k)?'<span class="logdot" title="Logs this day"></span>':"")
    +(evs.length>3?'<span class="small muted" style="display:block;margin-top:3px">+'+(evs.length-3)+" more</span>":"")+"</button>";
    if(i>=35&&dnum>=daysIn&&((i+1)%7===0))break;
   }
@@ -655,6 +766,10 @@ function viewCalendar(){
  +'<div class="grid" style="grid-template-columns:1.5fr 1fr;margin-top:20px" id="calRow"><section class="card"><div class="spread"><div><div class="ctitle">'+fmtDate(calSel)+(calSel===dkey()?" · today":"")+'</div><div class="small muted">'+(selEvs.length?selEvs.length+" event"+(selEvs.length>1?"s":"")+" planned":"A free day")+'</div></div><button class="btn soft" data-act="addEventOn" data-id="'+calSel+'">+ Add event</button></div>'
  +(selEvs.length?selEvs.map(e=>'<button class="nextcard" style="--c:'+(e.color||CATS[e.category]||"#3451E8")+';margin-top:12px" data-act="openEvent" data-id="'+e.id+'"><span style="flex:1"><b style="display:block">'+esc(e.title)+'</b><span class="small muted">'+e.start+"–"+e.end+(e.where?" · "+esc(e.where):"")+" · "+esc(e.category)+'</span></span><span class="pill">'+dur(mins(e.end)-mins(e.start))+"</span></button>").join("")
   :emptyState("A calm, free day","Nothing planned here yet. Enjoy it, or add something gentle.","Add an event","addEvent"))
+ +'<div style="border-top:1px solid var(--div);margin-top:16px;padding-top:16px"><div class="spread" style="flex-wrap:wrap"><div><div class="ctitle" style="font-size:17px">Day logs</div><div class="small muted">'+(dayHasLogs(calSel)?"Mood, journal, health, money and more from this day":"No logs yet for this day")+'</div></div><button class="btn soft" data-act="history" data-id="'+calSel+'">'+icon("edit","width:15px;height:15px")+' View & edit day</button></div>'
+ +'<div class="row" style="flex-wrap:wrap;margin-top:12px">'
+ +[["Mood",S.mood[calSel]?MOODS[S.mood[calSel]-1][0]:"—"],["Water",waterFor(calSel)+"/8"],["Steps",stepsFor(calSel).toLocaleString("en-IN")],["Focus",dur(focusMinFor(calSel))],["Spent",inr(spendFor(calSel))],["Journal",S.journal.filter(e=>e.date===calSel).length+" entries"],["Pages",(S.library.pagesLog[calSel]||0)+""],["Notes",S.notes.filter(n=>n.date===calSel).length+""],["Tasks",S.tasks.filter(t=>t.date===calSel||t.due===calSel).length+""],["Habits",S.habits.filter(h=>h.log&&h.log[calSel]).length+"/"+S.habits.length]].map(([l,v])=>'<span class="chip">'+l+' <b>'+v+"</b></span>").join("")
+ +"</div></div>"
  +'</section><section class="card"><div class="ctitle">Month load</div><div class="small muted" style="margin-bottom:14px">Events by category in '+MONTHS[m-1]+"</div>"
  +(load.length?load.map(x=>'<div style="margin-bottom:13px"><div class="spread small"><span class="row"><span class="dot" style="background:'+CATS[x.c]+'"></span><b>'+x.c+'</b></span><span class="muted">'+x.n+'</span></div><div class="bar" style="height:8px;margin-top:6px"><i style="width:'+(x.n/maxLoad*100)+"%;background:"+CATS[x.c]+'"></i></div></div>').join("")
   :emptyState("No events yet","Your month load will chart itself as you add events.",""))
@@ -764,7 +879,7 @@ function viewHealth(){
  +'<p class="small muted" style="margin:14px 0 0">'+(h.water>=8?"Goal reached — beautifully hydrated.":(8-h.water)+" more to go · tap the bottle to add a glass")+"</p></section>"
  +'<section class="card"><div class="spread" style="flex-wrap:wrap"><div><div class="ctitle">Workout</div><div class="small muted">'+(h.workouts.length?"Tap a set pill as you finish it":"Add your first exercise to build today\'s session")+'</div></div><button class="btn" data-act="addExercise">+ Exercise</button></div>'
  +'<div class="row" style="align-items:flex-start;gap:22px;flex-wrap:wrap;margin-top:14px"><div style="flex:1;min-width:250px">'
- +(h.workouts.length?h.workouts.map(w=>'<div style="border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:11px"><div class="spread"><b>'+esc(w.name)+'</b><span class="row"><span class="pill">'+esc(w.muscle||"Full body")+'</span><button class="iconbtn" data-act="delExercise" data-id="'+w.id+'">'+icon("trash")+'</button></span></div><div class="small muted" style="margin:3px 0 10px">'+w.sets+" sets × "+esc(w.reps||"")+(w.weight?" · "+esc(w.weight):"")+'</div><div class="row" style="flex-wrap:wrap">'+Array.from({length:+w.sets||3},(_,i)=>'<button class="chip" data-act="toggleSet" data-id="'+w.id+'" data-sub="'+i+'" style="'+((w.doneSets||[]).includes(i)?"background:var(--bright);color:#fff":"")+'">Set '+(i+1)+"</button>").join("")+"</div></div>").join("")
+ +(h.workouts.length?h.workouts.map(w=>'<div style="border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:11px"><div class="spread"><b>'+esc(w.name)+'</b><span class="row"><span class="pill">'+esc(w.muscle||"Full body")+'</span><button class="iconbtn" data-act="editExercise" data-id="'+w.id+'" aria-label="Edit exercise">'+icon("edit")+'</button><button class="iconbtn" data-act="delExercise" data-id="'+w.id+'">'+icon("trash")+'</button></span></div><div class="small muted" style="margin:3px 0 10px">'+w.sets+" sets × "+esc(w.reps||"")+(w.weight?" · "+esc(w.weight):"")+'</div><div class="row" style="flex-wrap:wrap">'+Array.from({length:+w.sets||3},(_,i)=>'<button class="chip" data-act="toggleSet" data-id="'+w.id+'" data-sub="'+i+'" style="'+((w.doneSets||[]).includes(i)?"background:var(--bright);color:#fff":"")+'">Set '+(i+1)+"</button>").join("")+"</div></div>").join("")
   :emptyState("No workout yet","Add an exercise — sets become tappable pills.","Add exercise","addExercise"))
  +'</div><div style="text-align:center">'+muscleSVG(activeMuscles)+'<div class="small muted">Muscles in today\'s session light up pink</div></div></div></section></div>'
  +'<div class="grid g3" style="margin-top:20px">'
@@ -772,12 +887,12 @@ function viewHealth(){
  +'<div style="position:relative;margin-top:16px"><div style="position:absolute;left:0;right:0;bottom:'+(30+h.stepsGoal/maxSteps*62)+'px;border-top:2px dashed var(--faint)"></div><div class="vbars" style="height:110px">'
  +steps7.map(d=>'<div class="col"><i title="'+fmtDate(d.k)+" · "+d.v.toLocaleString("en-IN")+' steps" style="height:'+Math.max(d.v/maxSteps*80,4)+'%;background:var(--bright)"></i><span>'+d.label+"</span></div>").join("")
  +'</div></div><div class="small muted" style="margin-top:8px">Dashed line = goal · 7-day average '+Math.round(steps7.reduce((a,d)=>a+d.v,0)/7).toLocaleString("en-IN")+"</div></section>"
- +'<section class="card"><div class="spread"><div><div class="ctitle">Sleep</div><div class="small muted">'+(lastSleep?fmtDate(lastSleep.date):"No nights logged yet")+'</div></div><button class="btn soft" data-act="logSleep">Log night</button></div>'
+ +'<section class="card"><div class="spread"><div><div class="ctitle">Sleep</div><div class="small muted">'+(lastSleep?fmtDate(lastSleep.date):"No nights logged yet")+'</div></div><span class="row">'+(lastSleep?'<button class="chip" data-act="editSleep" data-id="'+lastSleep.id+'">Edit</button>':"")+'<button class="btn soft" data-act="logSleep">Log night</button></span></div>' 
  +(lastSleep?'<div class="row" style="margin:16px 0">'+ring(clamp((+lastSleep.hours||0)/8,0,1),"#3A48A5",64)+'<div><div class="serif" style="font-size:30px">'+lastSleep.hours+'h</div><div class="small muted">'+esc(lastSleep.bed||"")+" → "+esc(lastSleep.wake||"")+"</div></div></div>"
    +(()=>{const tot=(+lastSleep.deep||0)+(+lastSleep.rem||0)+(+lastSleep.light||0)+(+lastSleep.awake||0)||1;const seg=[["Deep",lastSleep.deep,"#2A2A6E"],["REM",lastSleep.rem,"#7D5EF1"],["Light",lastSleep.light,"#B9C4F2"],["Awake",lastSleep.awake,"#F9BA2B"]];return '<div style="display:flex;height:16px;border-radius:999px;overflow:hidden">'+seg.map(([l,v,c])=>'<i title="'+l+" "+(v||0)+'h" style="width:'+((+v||0)/tot*100)+"%;background:"+c+'"></i>').join("")+'</div><div class="row small muted" style="flex-wrap:wrap;margin-top:9px">'+seg.map(([l,v,c])=>'<span class="row" style="gap:5px"><span class="dot" style="background:'+c+'"></span>'+l+" "+(v||0)+"h</span>").join("")+"</div>"})()
   :emptyState("No sleep logged","Log last night to see your stages here.","Log a night","logSleep"))
  +'</section><section class="card"><div class="spread"><div><div class="ctitle">Meals</div><div class="small muted">'+kcal.toLocaleString("en-IN")+" kcal · "+protein+'g protein today</div></div><button class="btn soft" data-act="addMeal">+ Meal</button></div>'
- +(mealsToday.length?mealsToday.map(m=>'<div class="listrow">'+tile("leaf","var(--mint)","var(--green)")+'<span style="flex:1"><b style="display:block;font-size:13.5px">'+esc(m.name)+'</b><span class="small muted">'+m.kcal+" kcal · "+m.protein+'g protein</span></span><button class="iconbtn" data-act="delMeal" data-id="'+m.id+'">'+icon("trash")+"</button></div>").join("")
+ +(mealsToday.length?mealsToday.map(m=>'<div class="listrow">'+tile("leaf","var(--mint)","var(--green)")+'<span style="flex:1"><b style="display:block;font-size:13.5px">'+esc(m.name)+'</b><span class="small muted">'+m.kcal+" kcal · "+m.protein+'g protein</span></span><button class="iconbtn" data-act="editMeal" data-id="'+m.id+'" aria-label="Edit meal">'+icon("edit")+'</button><button class="iconbtn" data-act="delMeal" data-id="'+m.id+'">'+icon("trash")+"</button></div>").join("")
    +'<div class="bar" style="height:8px;margin-top:14px"><i style="width:'+clamp(kcal/2000*100,0,100)+'%;background:var(--bright)"></i></div><div class="small muted" style="margin-top:6px">of a gentle 2,000 kcal guide</div>'
   :emptyState("No meals yet","Add what you eat and the day totals itself.","Add a meal","addMeal"))
  +"</section></div>"
@@ -815,7 +930,8 @@ function viewMoney(){
  +'</div></div></section>'
  +'<section class="card"><div class="ctitle">Log spend</div><form id="spendForm" style="margin-top:14px"><div class="field"><label>Amount (₹)</label><input class="inp" name="amount" type="number" min="1" step="any" placeholder="0" style="font-size:22px;font-family:Instrument Serif,Georgia,serif"></div>'
  +'<div class="field"><label>Category</label><div class="row" style="flex-wrap:wrap" id="spendCats">'+SPEND_CATS.concat(["Income"]).map((c,i)=>'<button type="button" class="chip '+(i===0?"on":"")+'" data-cat="'+c+'"><span class="dot" style="background:'+SPEND_COLORS[c]+'"></span>'+c+"</button>").join("")+'</div></div>'
- +'<div class="field"><label>Note</label><input class="inp" name="note" placeholder="What was it for?"></div>'
+ +'<div class="frow"><div class="field"><label>Note</label><input class="inp" name="note" placeholder="What was it for?"></div>'
+ +'<div class="field"><label>Date</label><input class="inp" name="date" type="date" value="'+dkey()+'"></div></div>' 
  +'<button class="btn" style="width:100%;padding:13px" id="spendBtn" disabled type="submit">Log it</button></form></section></div>'
  +'<div class="grid g2" style="margin-top:20px"><section class="card"><div class="spread"><div class="ctitle">Bills</div><button class="btn soft" data-act="addBill">+ Bill</button></div>'
  +(bills.length?bills.map(b=>'<div class="listrow"><span class="avatar" style="width:38px;height:38px;background:'+(b.paid?"var(--bright)":"var(--amber)")+'">'+esc(b.name.slice(0,1).toUpperCase())+'</span><span style="flex:1"><b class="'+(b.paid?"strike":"")+'" style="display:block;font-size:14px">'+esc(b.name)+'</b><span class="small muted">Due '+fmtDate(b.due)+'</span></span><b class="tnum">'+inr(b.amount)+'</b><span class="pill" style="'+(!b.paid&&b.due<=addDays(dkey(),1)?"background:var(--pinkt);color:var(--pink)":"")+'">'+(b.paid?"Paid":relDays(b.due))+'</span>'+(b.paid?"":'<button class="chip" data-act="payBill" data-id="'+b.id+'">Mark as paid</button>')+'<button class="iconbtn" data-act="delBill" data-id="'+b.id+'">'+icon("trash")+"</button></div>").join("")
@@ -827,8 +943,8 @@ function viewMoney(){
  +'<div class="grid g2" style="margin-top:20px"><section class="card"><div class="ctitle">Last six months</div><div class="small muted">Spending by month · dashed line is the average</div>'
  +'<div style="position:relative;margin-top:16px"><div style="position:absolute;left:0;right:0;bottom:'+(30+avgM/maxM*84)+'px;border-top:2px dashed var(--faint)"></div><div class="vbars" style="height:140px">'
  +months.map(m=>'<div class="col"><span class="tnum small" style="font-weight:700;color:var(--ink)">'+(m.v?inr(m.v):"")+'</span><i style="height:'+Math.max(m.v/maxM*88,4)+'%;background:var(--blue)"></i><span>'+m.label+"</span></div>").join("")
- +'</div></div></section><section class="card"><div class="ctitle">Transactions</div>'
- +(S.money.tx.length?[...S.money.tx].reverse().slice(0,14).map(t=>'<div class="listrow">'+tile(t.amount>0?"spark":"money","color-mix(in srgb,"+(SPEND_COLORS[t.category]||"#83889F")+" 15%,transparent)",SPEND_COLORS[t.category]||"#83889F")+'<span style="flex:1;min-width:0"><b style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.note||t.category)+'</b><span class="small muted">'+esc(t.category)+" · "+fmtDate(t.date)+'</span></span><b class="tnum" style="color:'+(t.amount>0?"var(--green)":"var(--ink)")+'">'+(t.amount>0?"+":"−")+inr(Math.abs(t.amount))+'</b><button class="iconbtn" data-act="delTx" data-id="'+t.id+'">'+icon("trash")+"</button></div>").join("")
+ +'</div></div></section><section class="card"><div class="spread"><div class="ctitle">Transactions</div><button class="btn soft" data-act="addTxOn" data-id="'+dkey()+'">+ Log</button></div>' 
+ +(S.money.tx.length?[...S.money.tx].reverse().slice(0,14).map(t=>'<div class="listrow">'+tile(t.amount>0?"spark":"money","color-mix(in srgb,"+(SPEND_COLORS[t.category]||"#83889F")+" 15%,transparent)",SPEND_COLORS[t.category]||"#83889F")+'<span style="flex:1;min-width:0"><b style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.note||t.category)+'</b><span class="small muted">'+esc(t.category)+" · "+fmtDate(t.date)+'</span></span><b class="tnum" style="color:'+(t.amount>0?"var(--green)":"var(--ink)")+'">'+(t.amount>0?"+":"−")+inr(Math.abs(t.amount))+'</b><button class="iconbtn" data-act="editTx" data-id="'+t.id+'" aria-label="Edit transaction">'+icon("edit")+'</button><button class="iconbtn" data-act="delTx" data-id="'+t.id+'">'+icon("trash")+"</button></div>").join("")
   :emptyState("No transactions yet","Everything you log will list here, newest first.",""))
  +"</section></div><style>@media(max-width:1023px){#moneyRow{grid-template-columns:1fr!important}}</style>";
 }
@@ -932,12 +1048,13 @@ function viewJournal(){
  moodLine='<svg viewBox="0 0 540 150" style="width:100%;height:auto"><path d="M'+pts.map(p=>p[0]+" "+p[1]).join(" L")+'" fill="none" stroke="var(--coral)" stroke-width="3" stroke-linecap="round"/>'
  +mood14.map((d,i)=>d.v?'<circle cx="'+pts[i][0]+'" cy="'+pts[i][1]+'" r="'+(i===13?6:4.5)+'" fill="'+["#EF6582","#F9BA2B","#1D8FE1","#1AB27E","#7D5EF1"][d.v-1]+'" stroke="#fff" stroke-width="2"><title>'+fmtDate(d.k)+" · "+MOODS[d.v-1][0]+"</title></circle>":"").join("")+"</svg>";
  return pageHead("Journal","A line a day is <em>enough.</em>","No essays required. A sentence, a mood, a small gratitude — future you will be glad it's here.")
- +'<div class="row" style="flex-wrap:wrap;margin-bottom:18px"><span class="chip">'+icon("flame","width:16px;height:16px;color:var(--coral)")+" "+streak+' day streak</span><span class="chip">'+entries.length+' entries</span><span class="chip">Mood today: '+(S.mood[dkey()]?MOODS[S.mood[dkey()]-1][0]:"not set")+"</span></div>"
+ +'<div class="row" style="flex-wrap:wrap;margin-bottom:18px"><span class="chip">'+icon("flame","width:16px;height:16px;color:var(--coral)")+" "+streak+' day streak</span><span class="chip">'+entries.length+' entries</span><span class="chip">Mood today: '+(S.mood[dkey()]?MOODS[S.mood[dkey()]-1][0]:"not set")+'</span><button class="chip" data-act="history">'+icon("clock","width:15px;height:15px")+' Past logs</button></div>' 
  +'<div class="grid" style="grid-template-columns:1.4fr 1fr" id="jRow">'
  +'<section class="card"><div class="spread"><div><div class="ctitle">'+fmtDate(dkey())+'</div><div class="small muted">'+esc(PROMPTS[promptIdx%PROMPTS.length])+'</div></div><button class="chip" data-act="shufflePrompt">'+icon("shuffle","width:15px;height:15px")+' Prompt</button></div>'
  +'<div class="moodrow" style="max-width:340px;margin:16px 0">'+MOODS.map((m,i)=>'<button class="moodbtn '+(journalMood===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="journalMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+"</button>").join("")+"</div>"
  +'<textarea class="inp" id="journalText" rows="6" placeholder="Dear today…" style="font-size:15px;line-height:24px"></textarea>'
  +'<div class="frow" style="margin-top:12px"><input class="inp" id="journalTags" placeholder="Tags, comma separated"><input class="inp" id="journalGrat" placeholder="One gratitude"></div>'
+ +'<div class="row" style="margin-top:12px"><label class="small muted" for="journalDate">Entry date</label><input class="inp" id="journalDate" type="date" value="'+dkey()+'" style="width:auto"></div>' 
  +'<div class="spread" style="margin-top:14px"><span class="small muted" id="wordCount">0 words</span><button class="btn" id="journalSave" data-act="saveJournal" disabled>Save entry</button></div></section>'
  +'<section class="card"><div class="ctitle">Mood, last 14 days</div><div class="small muted" style="margin-bottom:10px">From your daily check-ins</div>'+moodLine
  +'<div class="spread small muted"><span>'+fmtDate(mood14[0].k)+'</span><span>Today</span></div>'
@@ -945,8 +1062,8 @@ function viewJournal(){
  +pixels.map(p=>'<i title="'+fmtDate(p.k)+(p.v?" · "+MOODS[p.v-1][0]:"")+'" style="background:'+(p.v?["#EF6582","#F9BA2B","#1D8FE1","#1AB27E","#7D5EF1"][p.v-1]:"var(--track)")+'"></i>').join("")
  +'</div><div class="row small muted" style="flex-wrap:wrap;margin-top:10px">'+MOODS.map((m,i)=>'<span class="row" style="gap:5px"><span class="dot" style="background:'+["#EF6582","#F9BA2B","#1D8FE1","#1AB27E","#7D5EF1"][i]+'"></span>'+m[0]+"</span>").join("")+"</div></section></div>"
  +'<div class="grid" style="grid-template-columns:1.4fr 1fr;margin-top:20px" id="jRow2"><section class="card"><div class="ctitle">Recent entries</div>'
- +(entries.length?entries.slice(0,10).map(e=>'<div style="border-bottom:1px solid var(--div);padding:13px 2px"><button data-act="expandEntry" data-id="'+e.id+'" style="text-align:left;width:100%;padding:0"><span class="row"><span class="dot" style="background:'+(e.mood?["#EF6582","#F9BA2B","#1D8FE1","#1AB27E","#7D5EF1"][e.mood-1]:"var(--faint)")+'"></span><b>'+fmtDate(e.date)+'</b><span class="small muted">'+(e.text.trim().split(/\s+/).filter(Boolean).length)+' words'+(e.tags?" · "+esc(e.tags):"")+'</span></span><span class="serif" style="display:block;font-size:18px;margin-top:6px">'+esc(e.text.split("\n")[0].slice(0,90))+"</span></button>"
-   +(expandedEntry===e.id?'<p class="muted" style="white-space:pre-wrap;margin:8px 0">'+esc(e.text)+"</p>"+(e.gratitude?'<p class="small">Grateful for: '+esc(e.gratitude)+"</p>":"")+'<button class="chip" data-act="delEntry" data-id="'+e.id+'">Delete entry</button>':"")
+ +(entries.length?entries.slice(0,20).map(e=>'<div style="border-bottom:1px solid var(--div);padding:13px 2px"><button data-act="expandEntry" data-id="'+e.id+'" style="text-align:left;width:100%;padding:0"><span class="row"><span class="dot" style="background:'+(e.mood?["#EF6582","#F9BA2B","#1D8FE1","#1AB27E","#7D5EF1"][e.mood-1]:"var(--faint)")+'"></span><b>'+fmtDate(e.date)+'</b><span class="small muted">'+(e.text.trim().split(/\s+/).filter(Boolean).length)+' words'+(e.tags?" · "+esc(e.tags):"")+'</span></span><span class="serif" style="display:block;font-size:18px;margin-top:6px">'+esc(e.text.split("\n")[0].slice(0,90))+"</span></button>"
+   +(expandedEntry===e.id?'<p class="muted" style="white-space:pre-wrap;margin:8px 0">'+esc(e.text)+"</p>"+(e.gratitude?'<p class="small">Grateful for: '+esc(e.gratitude)+"</p>":"")+'<span class="row"><button class="chip" data-act="editEntry" data-id="'+e.id+'">'+icon("edit","width:14px;height:14px")+' Edit entry</button><button class="chip" data-act="delEntry" data-id="'+e.id+'">Delete entry</button></span>':"")
    +"</div>").join("")
   :emptyState("No entries yet","Your first line is waiting above. It only takes one.",""))
  +'</section><section class="card"><div class="ctitle">Focus garden</div><div class="small muted">Every focus session plants something</div>'
@@ -957,6 +1074,126 @@ function viewJournal(){
  +'<div class="small muted" style="margin-top:12px">'+S.focus.sessions+" sessions today · "+dur(S.focus.minutes)+" of focus</div></section></div>"
  +'<style>@media(max-width:1023px){#jRow,#jRow2{grid-template-columns:1fr!important}}</style>';
 }
+/* ---------- Past logs: view & edit any day ---------- */
+function viewHistory(){
+ const k=histDate,today=dkey(),isToday=k===today;
+ const entries=S.journal.filter(e=>e.date===k);
+ const txs=S.money.tx.filter(t=>t.date===k);
+ const meals=S.health.meals.filter(m=>m.date===k);
+ const sleeps=S.health.sleep.filter(x=>x.date===k);
+ const weights=S.health.weight.filter(w=>w.date===k);
+ const workouts=S.health.workouts.filter(w=>w.date===k);
+ const evs=S.events.filter(e=>e.date===k).sort((a,b)=>mins(a.start)-mins(b.start));
+ const tasks=S.tasks.filter(t=>t.date===k||t.due===k);
+ const notes=S.notes.filter(n=>n.date===k);
+ const plans=S.weekPlans[k]||[];
+ const income=txs.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0);
+ const stripDays=Array.from({length:14},(_,i)=>addDays(today,i-13));
+ if(k<stripDays[0])stripDays.unshift(k);
+ const editBtn=(act,id,label)=>'<button class="iconbtn" data-act="'+act+'" data-id="'+id+'" aria-label="'+(label||"Edit")+'">'+icon("edit")+"</button>";
+ const delBtn=(act,id,label)=>'<button class="iconbtn" data-act="'+act+'" data-id="'+id+'" aria-label="'+(label||"Delete")+'">'+icon("trash")+"</button>";
+ const none=t=>'<p class="muted small" style="margin:12px 0 2px">'+t+"</p>";
+ return pageHead("Past logs","<em>"+fmtDate(k)+"</em>"+(isToday?" · today":""),
+  "Everything logged this day, across Rhythm. Edit or delete anything — changes save"+(syncConfigured()&&fbUser?" and sync to your other devices":"")+" just like today's, and charts update too.")
+ +'<section class="card" style="padding:18px 20px;margin-bottom:20px">'
+ +'<div class="row" style="flex-wrap:wrap"><button class="chip" data-act="histPrev">‹ Previous day</button>'
+ +'<input class="inp" id="histDateInput" type="date" value="'+k+'" max="'+today+'" style="width:auto" aria-label="Pick a date">'
+ +'<button class="chip" data-act="histNext" '+(k>=today?'disabled style="opacity:.4"':"")+'>Next day ›</button>'
+ +'<button class="chip '+(isToday?"on":"")+'" data-act="histToday">Today</button>'
+ +'<button class="chip '+(k===addDays(today,-1)?"on":"")+'" data-act="histDay" data-id="'+addDays(today,-1)+'">Yesterday</button>'
+ +'<span style="flex:1"></span><span class="row small muted"><span class="syncdot" data-sync-dot></span><span data-sync-status>'+esc(syncLabel())+"</span></span></div>"
+ +'<div class="histstrip" style="margin-top:14px">'+stripDays.map(d=>'<button class="daychip '+(d===k?"on":"")+'" data-act="histDay" data-id="'+d+'" aria-label="'+fmtDate(d)+'"><span class="small">'+DAYS[parseKey(d).getDay()]+"</span><b>"+parseKey(d).getDate()+'</b><span class="hdot '+(dayHasLogs(d)?"":"none")+'"></span></button>').join("")+"</div>"
+ +'<div class="row" style="flex-wrap:wrap">'
+ +[["Mood",S.mood[k]?MOODS[S.mood[k]-1][0]:"—"],["Water",waterFor(k)+"/8 glasses"],["Steps",stepsFor(k).toLocaleString("en-IN")],
+   ["Focus",dur(focusMinFor(k))+" · "+focusSessFor(k)+" sessions"],["Spent",inr(spendFor(k))],
+   ["Pages",(S.library.pagesLog[k]||0)+""],["Habits",S.habits.filter(h=>h.log&&h.log[k]).length+"/"+S.habits.length]
+  ].map(([l,v])=>'<span class="chip">'+l+" <b>"+v+"</b></span>").join("")
+ +"</div></section>"
+ +'<div class="grid g2">'
+ /* journal & mood */
+ +'<section class="card"><div class="spread"><div><div class="ctitle">Journal & mood</div><div class="small muted">'+(S.mood[k]?"Mood: "+MOODS[S.mood[k]-1][0]+" — tap again to clear":"No mood check-in this day")+'</div></div><button class="btn soft" data-act="addJournalOn">+ Entry</button></div>'
+ +'<div class="moodrow" style="max-width:340px;margin:16px 0 6px">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(S.mood[k]===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="histMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:4px">'+m[0]+"</span></span>").join("")+"</div>"
+ +(entries.length?entries.map(e=>'<div class="histrow"><span style="flex:1;min-width:0"><span class="serif" style="display:block;font-size:17px">'+esc(e.text.split("\n")[0].slice(0,90))+'</span><span class="small muted">'+e.text.trim().split(/\s+/).filter(Boolean).length+" words"+(e.tags?" · "+esc(e.tags):"")+(e.gratitude?" · grateful: "+esc(e.gratitude):"")+"</span></span>"
+   +editBtn("editEntry",e.id,"Edit entry")+delBtn("delEntry",e.id,"Delete entry")+"</div>").join("")
+  :none("No journal entry this day. Add one now — backdating is fine."))
+ +"</section>"
+ /* health */
+ +'<section class="card"><div class="ctitle">Health</div>'
+ +'<div class="histrow">'+tile("drop","var(--wtint)","var(--water)")+'<span style="flex:1"><b style="display:block">Water</b><span class="small muted">'+waterFor(k)+" of 8 glasses</span></span>"
+ +'<span class="stepper"><button data-act="histWater" data-n="-1" aria-label="One glass less">−</button><b class="tnum" style="min-width:20px;text-align:center">'+waterFor(k)+'</b><button data-act="histWater" data-n="1" aria-label="One glass more">+</button></span></div>'
+ +'<div class="histrow">'+tile("steps","var(--mint)","var(--green)")+'<span style="flex:1"><b style="display:block">Steps</b><span class="small muted">'+stepsFor(k).toLocaleString("en-IN")+" / "+S.health.stepsGoal.toLocaleString("en-IN")+' goal</span></span><button class="chip" data-act="histSteps">Edit</button></div>'
+ +'<div class="spread" style="margin-top:16px"><b>Sleep</b><button class="chip" data-act="addSleepOn">+ Night</button></div>'
+ +(sleeps.length?sleeps.map(x=>'<div class="histrow">'+tile("moon","var(--lav)","var(--purple)")+'<span style="flex:1"><b style="display:block">'+x.hours+" hours</b><span class=\"small muted\">"+esc(x.bed||"")+" → "+esc(x.wake||"")+"</span></span>"+editBtn("editSleep",x.id,"Edit sleep")+delBtn("delSleep",x.id,"Delete sleep")+"</div>").join("")
+  :none("No sleep logged for this night."))
+ +'<div class="spread" style="margin-top:16px"><b>Meals</b><button class="chip" data-act="addMealOn">+ Meal</button></div>'
+ +(meals.length?meals.map(m=>'<div class="histrow">'+tile("leaf","var(--mint)","var(--green)")+'<span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(m.name)+'</b><span class="small muted">'+m.kcal+" kcal · "+m.protein+"g protein</span></span>"+editBtn("editMeal",m.id,"Edit meal")+delBtn("delMeal",m.id,"Delete meal")+"</div>").join("")
+  :none("No meals logged this day."))
+ +'<div class="spread" style="margin-top:16px"><b>Workout & weight</b><span class="row"><button class="chip" data-act="addWorkoutOn">+ Exercise</button><button class="chip" data-act="addWeightOn">+ Weight</button></span></div>'
+ +(workouts.length||weights.length
+   ?workouts.map(w=>'<div class="histrow">'+tile("health","var(--pinkt)","var(--pink)")+'<span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(w.name)+'</b><span class="small muted">'+esc(w.muscle||"")+" · "+w.sets+" sets"+(w.reps?" × "+esc(w.reps):"")+"</span></span>"+editBtn("editExercise",w.id,"Edit exercise")+delBtn("delExercise",w.id,"Delete exercise")+"</div>").join("")
+    +weights.map(w=>'<div class="histrow">'+tile("target","var(--lav)","var(--purple)")+'<span style="flex:1"><b style="display:block">'+w.kg+' kg</b><span class="small muted">Weight</span></span>'+editBtn("editWeight",w.id,"Edit weight")+delBtn("delWeight",w.id,"Delete weight")+"</div>").join("")
+  :none("No workout or weight logged this day."))
+ +"</section>"
+ /* habits, focus, reading */
+ +'<section class="card"><div class="ctitle">Habits, focus & reading</div>'
+ +(S.habits.length?'<div class="habitgrid" style="margin-top:14px">'+S.habits.map(h=>'<button class="habit '+((h.log&&h.log[k])?"done":"")+'" data-act="toggleHabitOn" data-id="'+h.id+'"><b style="font-size:14px">'+esc(h.label)+'</b><span class="small muted" style="display:block;margin-top:3px">'+((h.log&&h.log[k])?"Done this day":"Not done — tap to mark")+(h.streak?" · 🔥 "+h.streak+"d streak":"")+"</span></button>").join("")+"</div>"
+  :none("No habits yet — add one on Today and it can be ticked for any day here."))
+ +'<div class="histrow" style="margin-top:8px">'+tile("spark","var(--lav)","var(--purple)")+'<span style="flex:1"><b style="display:block">Focus</b><span class="small muted">'+dur(focusMinFor(k))+" · "+focusSessFor(k)+' sessions</span></span><button class="chip" data-act="histFocus">Edit</button></div>'
+ +'<div class="histrow">'+tile("library","var(--lav)","var(--purple)")+'<span style="flex:1"><b style="display:block">Reading</b><span class="small muted">'+(S.library.pagesLog[k]||0)+' pages</span></span><button class="chip" data-act="histPages">Edit</button></div>'
+ +"</section>"
+ /* money */
+ +'<section class="card"><div class="spread"><div><div class="ctitle">Money</div><div class="small muted">Spent '+inr(spendFor(k))+(income?" · income "+inr(income):"")+'</div></div><button class="btn soft" data-act="addTxOn" data-id="'+k+'">+ Log</button></div>'
+ +(txs.length?txs.map(t=>'<div class="histrow">'+tile(t.amount>0?"spark":"money","color-mix(in srgb,"+(SPEND_COLORS[t.category]||"#83889F")+" 15%,transparent)",SPEND_COLORS[t.category]||"#83889F")
+   +'<span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.note||t.category)+'</b><span class="small muted">'+esc(t.category)+"</span></span>"
+   +'<b class="tnum" style="color:'+(t.amount>0?"var(--green)":"var(--ink)")+'">'+(t.amount>0?"+":"−")+inr(Math.abs(t.amount))+"</b>"
+   +editBtn("editTx",t.id,"Edit transaction")+delBtn("delTx",t.id,"Delete transaction")+"</div>").join("")
+  :none("No spends or income logged this day."))
+ +"</section>"
+ /* day plan */
+ +'<section class="card"><div class="spread"><div class="ctitle">Events</div><button class="btn soft" data-act="addEventOn" data-id="'+k+'">+ Event</button></div>'
+ +(evs.length?evs.map(e=>'<div class="histrow"><span class="dot" style="background:'+(e.color||CATS[e.category]||"#3451E8")+'"></span><button data-act="openEvent" data-id="'+e.id+'" style="flex:1;text-align:left;padding:0;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(e.title)+'</b><span class="small muted tnum">'+e.start+"–"+e.end+(e.where?" · "+esc(e.where):"")+" · "+esc(e.category)+"</span></button>"
+   +editBtn("editEventFull",e.id,"Edit event")+delBtn("delEvent",e.id,"Delete event")+"</div>").join("")
+  :none("No events this day."))
+ +'<div class="spread" style="margin-top:18px"><b>Tasks</b><button class="chip" data-act="addTaskOn">+ Task</button></div>'
+ +(tasks.length?tasks.map(t=>'<div class="histrow"><button class="check '+(t.done?"done":"")+'" data-act="toggleTask" data-id="'+t.id+'" aria-label="Done">'+(t.done?"✓":"")+'</button><span style="flex:1;min-width:0"><b class="'+(t.done?"strike":"")+'" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.title)+'</b><span class="small muted">'+esc(t.tag||"Life")+(t.due?" · due "+fmtDate(t.due):"")+"</span></span>"
+   +editBtn("editTask",t.id,"Edit task")+delBtn("delTask",t.id,"Delete task")+"</div>").join("")
+  :none("No tasks dated this day."))
+ +"</section>"
+ +'<section class="card"><div class="spread"><div class="ctitle">Notes & plans</div><button class="btn soft" data-act="addNoteOn">+ Note</button></div>'
+ +(notes.length?notes.map(n=>'<div class="histrow"><span class="small muted tnum" style="width:42px;flex:none">'+esc(n.time||"")+'</span><span style="flex:1;min-width:0">'+esc(n.text)+"</span>"
+   +editBtn("editNote",n.id,"Edit note")+delBtn("delNote",n.id,"Delete note")+"</div>").join("")
+  :none("No notes this day."))
+ +'<div class="eyebrow muted" style="margin:18px 0 8px">Week plan chips</div>'
+ +(plans.length?plans.map(pl=>'<div class="histrow"><button class="check '+(pl.done?"done":"")+'" data-act="togglePlan" data-id="'+pl.id+'" data-day="'+k+'" aria-label="Done">'+(pl.done?"✓":"")+'</button><span class="'+(pl.done?"strike":"")+'" style="flex:1">'+esc(pl.title)+"</span>"+delBtn("delPlan",pl.id,"Delete plan")+"</div>").join("")
+  :none("No plan chips this day."))
+ +'<form class="row" id="histPlanForm" style="margin-top:12px"><input class="inp" placeholder="Add a plan chip for this day…" autocomplete="off"><button class="btn soft" type="submit">Add</button></form>'
+ +"</section>"
+ +"</div>";
+}
+/* ---------- per-day logs (past days stay editable) ---------- */
+let histDate=addDays(dkey(),-1);
+const waterFor=k=>k===dkey()?S.health.water:(S.health.waterLog[k]||0);
+const stepsFor=k=>k===dkey()?S.health.steps:(S.health.stepsLog[k]||0);
+const focusMinFor=k=>S.focus.log[k]||(k===dkey()?S.focus.minutes:0);
+const focusSessFor=k=>S.focus.sessionsLog[k]||(k===dkey()?S.focus.sessions:0);
+const spendFor=k=>S.money.tx.filter(t=>t.date===k&&t.amount<0).reduce((a,t)=>a-t.amount,0);
+function setWaterFor(k,v){v=clamp(Math.round(v)||0,0,12);S.health.waterLog[k]=v;
+ if(k===dkey()){S.health.water=v;const n=istNow();S.health.waterLast=tstr(n.getHours()*60+n.getMinutes())}}
+function setStepsFor(k,v){v=Math.max(Math.round(v)||0,0);S.health.stepsLog[k]=v;
+ if(k===dkey())S.health.steps=v}
+function setMoodFor(k,v){if(v)S.mood[k]=v;else delete S.mood[k]}
+function setFocusFor(k,min,sess){min=Math.max(Math.round(min)||0,0);sess=Math.max(Math.round(sess)||0,0);
+ if(min)S.focus.log[k]=min;else delete S.focus.log[k];
+ if(sess)S.focus.sessionsLog[k]=sess;else delete S.focus.sessionsLog[k];
+ if(k===dkey()){S.focus.minutes=min;S.focus.sessions=sess}}
+function toggleHabitFor(h,k){h.log=h.log||{};
+ if(h.log[k])delete h.log[k];else h.log[k]=true;
+ if(k===dkey())h.done=!!h.log[k];h.doneDate=h.log[dkey()]?dkey():"";h.streak=habitStreak(h)}
+function dayHasLogs(k){return!!(S.mood[k]||waterFor(k)||stepsFor(k)||focusMinFor(k)
+ ||S.journal.some(e=>e.date===k)||S.money.tx.some(t=>t.date===k)
+ ||S.notes.some(n=>n.date===k)||S.health.meals.some(m=>m.date===k)
+ ||S.health.sleep.some(x=>x.date===k)||(S.library.pagesLog[k]||0)
+ ||S.habits.some(h=>h.log&&h.log[k])||(S.weekPlans[k]||[]).length)}
 /* ---------- entity forms ---------- */
 function eventForm(existing,date){
  const e=existing||{title:"",date:date||dkey(),start:"09:00",end:"10:00",category:"Work",where:"",notes:"",color:"#3451E8"};
@@ -1002,33 +1239,11 @@ const FORMS={
   {name:"label",label:"Habit",ph:"e.g. Read, Move, Breathe"},
   {name:"target",label:"Daily target",ph:"e.g. 20 pages, 30 min"}],
   onSubmit:d=>{if(!d.label.trim())return;S.habits.push({id:uid(),label:d.label,target:d.target,done:false,streak:0,doneDate:""});persist();renderAll();toast("Habit added",d.label+" — day one starts now","flame","var(--pinkt)","var(--pink)")}}),
- addExercise:()=>formModal({eyebrow:"Health",title:"Add exercise",fields:[
-  {name:"name",label:"Exercise",ph:"e.g. Squats"},
-  {name:"muscle",label:"Muscle group",type:"select",options:["Legs","Chest","Back","Arms","Core","Full body"],half:1},
-  {name:"sets",label:"Sets",type:"number",value:3,half:1},
-  {name:"reps",label:"Reps",ph:"e.g. 12 reps",half:1},{name:"weight",label:"Weight",ph:"e.g. 20 kg",half:1}],
-  onSubmit:d=>{if(!d.name.trim())return;S.health.workouts.push({id:uid(),name:d.name,muscle:d.muscle,sets:+d.sets||3,reps:d.reps,weight:d.weight,doneSets:[]});persist();renderAll()}}),
- logSteps:()=>formModal({eyebrow:"Health",title:"Log steps",fields:[
-  {name:"steps",label:"Steps so far today",type:"number",value:S.health.steps},
-  {name:"goal",label:"Daily goal",type:"number",value:S.health.stepsGoal}],
-  onSubmit:d=>{S.health.steps=+d.steps||0;S.health.stepsGoal=+d.goal||8000;persist();renderAll();toast("Steps logged",S.health.steps.toLocaleString("en-IN")+" today","steps","var(--mint)","var(--green)")}}),
- logSleep:()=>formModal({eyebrow:"Health",title:"Log last night",fields:[
-  {name:"hours",label:"Hours slept",type:"number",step:"0.1",value:7,half:1},
-  {name:"bed",label:"Bedtime",type:"time",value:"23:00",half:1},
-  {name:"wake",label:"Wake time",type:"time",value:"06:30",half:1},
-  {name:"deep",label:"Deep (h)",type:"number",step:"0.1",value:1.2,half:1},
-  {name:"rem",label:"REM (h)",type:"number",step:"0.1",value:1.5,half:1},
-  {name:"light",label:"Light (h)",type:"number",step:"0.1",value:4,half:1},
-  {name:"awake",label:"Awake (h)",type:"number",step:"0.1",value:0.3,half:1}],
-  onSubmit:d=>{S.health.sleep.push({id:uid(),date:dkey(),hours:+d.hours,bed:d.bed,wake:d.wake,deep:+d.deep,rem:+d.rem,light:+d.light,awake:+d.awake});persist();renderAll();toast("Sleep logged",d.hours+" hours — rest well","moon","var(--lav)","var(--purple)")}}),
- addMeal:()=>formModal({eyebrow:"Health",title:"Add a meal",fields:[
-  {name:"name",label:"Meal",ph:"What did you eat?"},
-  {name:"kcal",label:"Calories (kcal)",type:"number",value:"",half:1},
-  {name:"protein",label:"Protein (g)",type:"number",value:"",half:1}],
-  onSubmit:d=>{if(!d.name.trim())return;S.health.meals.push({id:uid(),date:dkey(),name:d.name,kcal:+d.kcal||0,protein:+d.protein||0});persist();renderAll()}}),
- logWeight:()=>formModal({eyebrow:"Health",title:"Log weight",fields:[
-  {name:"kg",label:"Weight (kg)",type:"number",step:"0.1",ph:"e.g. 68.5"}],
-  onSubmit:d=>{if(!d.kg)return;S.health.weight.push({date:dkey(),kg:+d.kg});persist();renderAll()}}),
+ addExercise:()=>workoutForm(null,dkey()),
+ logSteps:()=>stepsForm(dkey()),
+ logSleep:()=>sleepForm(null,dkey()),
+ addMeal:()=>mealForm(null,dkey()),
+ logWeight:()=>weightForm(null,dkey()),
  logCycle:()=>formModal({eyebrow:"Health",title:"Cycle tracking",fields:[
   {name:"last",label:"Last period started",type:"date",value:S.health.cycleLast},
   {name:"len",label:"Typical cycle length (days)",type:"number",value:S.health.cycleLen||28}],
@@ -1092,6 +1307,142 @@ function bookForm(existing){
    if(existing)Object.assign(existing,v);else S.library.books.push(Object.assign({id:uid()},v));
    persist();renderAll()}});
 }
+/* ---------- dated log forms: add or edit, any day ---------- */
+function journalEntryForm(existing,date){
+ const e=existing||{date:date||dkey(),text:"",mood:0,tags:"",gratitude:""};
+ formModal({eyebrow:"Journal",title:existing?"Edit entry":"Add an entry",submit:existing?"Save entry":"Add entry",fields:[
+  {name:"date",label:"Date",type:"date",value:e.date,half:1},
+  {name:"mood",label:"Mood",type:"select",options:["Not set","Rough","Low","Okay","Good","Great"],value:e.mood?MOODS[e.mood-1][0]:"Not set",half:1},
+  {name:"text",label:"Entry",type:"textarea",rows:5,value:e.text,ph:"Dear today\u2026"},
+  {name:"tags",label:"Tags, comma separated",value:e.tags||"",half:1},
+  {name:"gratitude",label:"One gratitude",value:e.gratitude||"",half:1}],
+  onSubmit:d=>{if(!d.text.trim())return;const mood=MOODS.findIndex(m=>m[0]===d.mood)+1;
+   const v={date:d.date||dkey(),text:d.text.trim(),mood,tags:d.tags.trim(),gratitude:d.gratitude.trim()};
+   if(existing)Object.assign(existing,v);else S.journal.push(Object.assign({id:uid()},v));
+   if(mood)setMoodFor(v.date,mood);
+   persist();renderAll(true);toast(existing?"Entry updated":"Entry saved",fmtDate(v.date),"journal","var(--lav)","var(--purple)")}});
+}
+function txForm(existing,date){
+ const t=existing||{date:date||dkey(),amount:-100,category:"Food",note:""};
+ formModal({eyebrow:"Money",title:existing?"Edit transaction":"Log money",submit:existing?"Save":"Log it",fields:[
+  {name:"amount",label:"Amount (\u20b9)",type:"number",step:"any",value:Math.abs(t.amount),half:1},
+  {name:"kind",label:"Type",type:"select",options:["Spend","Income"],value:t.amount>0?"Income":"Spend",half:1},
+  {name:"category",label:"Category",type:"select",options:SPEND_CATS.concat(["Income"]),value:t.category,half:1},
+  {name:"date",label:"Date",type:"date",value:t.date,half:1},
+  {name:"note",label:"Note",value:t.note||"",ph:"What was it for?"}],
+  onSubmit:d=>{const v=+d.amount;if(!v)return;
+   const val={date:d.date||dkey(),amount:d.kind==="Income"?Math.abs(v):-Math.abs(v),
+    category:d.kind==="Income"?"Income":d.category,note:d.note.trim()||d.category};
+   if(existing)Object.assign(existing,val);else S.money.tx.push(Object.assign({id:uid()},val));
+   persist();renderAll(true);toast(existing?"Transaction updated":(d.kind==="Income"?"Income logged":"Spend logged"),
+    inr(v)+" \u00b7 "+val.note+" \u00b7 "+fmtDate(val.date),"money","var(--cream)","var(--damb)")}});
+}
+function mealForm(existing,date){
+ const m=existing||{date:date||dkey(),name:"",kcal:"",protein:""};
+ formModal({eyebrow:"Health",title:existing?"Edit meal":"Add a meal",fields:[
+  {name:"name",label:"Meal",value:m.name,ph:"What did you eat?"},
+  {name:"date",label:"Date",type:"date",value:m.date},
+  {name:"kcal",label:"Calories (kcal)",type:"number",value:m.kcal,half:1},
+  {name:"protein",label:"Protein (g)",type:"number",value:m.protein,half:1}],
+  onSubmit:d=>{if(!d.name.trim())return;
+   const v={date:d.date||dkey(),name:d.name.trim(),kcal:+d.kcal||0,protein:+d.protein||0};
+   if(existing)Object.assign(existing,v);else S.health.meals.push(Object.assign({id:uid()},v));
+   persist();renderAll(true);toast(existing?"Meal updated":"Meal added",v.name+" \u00b7 "+fmtDate(v.date),"leaf","var(--mint)","var(--green)")}});
+}
+function sleepForm(existing,date){
+ const x=existing||{date:date||addDays(dkey(),-1),hours:7,bed:"23:00",wake:"06:30",deep:1.2,rem:1.5,light:4,awake:0.3};
+ formModal({eyebrow:"Health",title:existing?"Edit sleep":"Log a night",fields:[
+  {name:"date",label:"Night of",type:"date",value:x.date,half:1},
+  {name:"hours",label:"Hours slept",type:"number",step:"0.1",value:x.hours,half:1},
+  {name:"bed",label:"Bedtime",type:"time",value:x.bed||"23:00",half:1},
+  {name:"wake",label:"Wake time",type:"time",value:x.wake||"06:30",half:1},
+  {name:"deep",label:"Deep (h)",type:"number",step:"0.1",value:x.deep,half:1},
+  {name:"rem",label:"REM (h)",type:"number",step:"0.1",value:x.rem,half:1},
+  {name:"light",label:"Light (h)",type:"number",step:"0.1",value:x.light,half:1},
+  {name:"awake",label:"Awake (h)",type:"number",step:"0.1",value:x.awake,half:1}],
+  onSubmit:d=>{const v={date:d.date||dkey(),hours:+d.hours||0,bed:d.bed,wake:d.wake,
+    deep:+d.deep||0,rem:+d.rem||0,light:+d.light||0,awake:+d.awake||0};
+   if(existing)Object.assign(existing,v);else S.health.sleep.push(Object.assign({id:uid()},v));
+   S.health.sleep.sort((a,b)=>a.date.localeCompare(b.date));
+   persist();renderAll(true);toast(existing?"Sleep updated":"Sleep logged",v.hours+" hours \u00b7 "+fmtDate(v.date),"moon","var(--lav)","var(--purple)")}});
+}
+function weightForm(existing,date){
+ const w=existing||{date:date||dkey(),kg:""};
+ formModal({eyebrow:"Health",title:existing?"Edit weight":"Log weight",fields:[
+  {name:"kg",label:"Weight (kg)",type:"number",step:"0.1",value:w.kg,ph:"e.g. 68.5",half:1},
+  {name:"date",label:"Date",type:"date",value:w.date,half:1}],
+  onSubmit:d=>{if(!d.kg)return;const v={date:d.date||dkey(),kg:+d.kg};
+   if(existing)Object.assign(existing,v);else S.health.weight.push(Object.assign({id:uid()},v));
+   S.health.weight.sort((a,b)=>a.date.localeCompare(b.date));
+   persist();renderAll(true);toast(existing?"Weight updated":"Weight logged",v.kg+" kg \u00b7 "+fmtDate(v.date),"health","var(--mint)","var(--green)")}});
+}
+function workoutForm(existing,date){
+ const w=existing||{date:date||dkey(),name:"",muscle:"Legs",sets:3,reps:"",weight:""};
+ formModal({eyebrow:"Health",title:existing?"Edit exercise":"Add exercise",fields:[
+  {name:"name",label:"Exercise",value:w.name,ph:"e.g. Squats"},
+  {name:"date",label:"Date",type:"date",value:w.date,half:1},
+  {name:"muscle",label:"Muscle group",type:"select",options:["Legs","Chest","Back","Arms","Core","Full body"],value:w.muscle||"Full body",half:1},
+  {name:"sets",label:"Sets",type:"number",value:w.sets||3,half:1},
+  {name:"reps",label:"Reps",value:w.reps||"",ph:"e.g. 12 reps",half:1},
+  {name:"weight",label:"Weight",value:w.weight||"",ph:"e.g. 20 kg"}],
+  onSubmit:d=>{if(!d.name.trim())return;
+   const v={date:d.date||dkey(),name:d.name.trim(),muscle:d.muscle,sets:+d.sets||3,reps:d.reps,weight:d.weight};
+   if(existing)Object.assign(existing,v);else S.health.workouts.push(Object.assign({id:uid(),doneSets:[]},v));
+   persist();renderAll(true)}});
+}
+function stepsForm(date){
+ const k=date||dkey();
+ formModal({eyebrow:"Health",title:"Steps \u00b7 "+fmtDate(k),fields:[
+  {name:"steps",label:"Steps that day",type:"number",value:stepsFor(k)},
+  {name:"date",label:"Date",type:"date",value:k,half:1},
+  {name:"goal",label:"Daily goal",type:"number",value:S.health.stepsGoal,half:1}],
+  onSubmit:d=>{setStepsFor(d.date||k,+d.steps||0);S.health.stepsGoal=+d.goal||8000;
+   persist();renderAll(true);toast("Steps logged",stepsFor(d.date||k).toLocaleString("en-IN")+" \u00b7 "+fmtDate(d.date||k),"steps","var(--mint)","var(--green)")}});
+}
+function noteForm(existing,date){
+ const n=existing||{date:date||dkey(),text:"",time:""};
+ formModal({eyebrow:"Notes",title:existing?"Edit note":"Add a note",fields:[
+  {name:"text",label:"Note",type:"textarea",rows:3,value:n.text,ph:"Jot it down\u2026"},
+  {name:"date",label:"Date",type:"date",value:n.date,half:1},
+  {name:"time",label:"Time",type:"time",value:n.time||"",half:1}],
+  onSubmit:d=>{if(!d.text.trim())return;
+   const v={date:d.date||dkey(),text:d.text.trim(),time:d.time||n.time||""};
+   if(existing)Object.assign(existing,v);else S.notes.push(Object.assign({id:uid()},v));
+   persist();renderAll(true);toast(existing?"Note updated":"Note saved",fmtDate(v.date),"journal","var(--lav)","var(--purple)")}});
+}
+function taskForm(existing,date){
+ const t=existing||{date:date||dkey(),title:"",tag:"Life",estimate:"",due:"",note:"",done:false};
+ formModal({eyebrow:"Tasks",title:existing?"Edit task":"Add a task",fields:[
+  {name:"title",label:"Task",value:t.title},
+  {name:"date",label:"For date",type:"date",value:t.date||dkey(),half:1},
+  {name:"due",label:"Due date (optional)",type:"date",value:t.due||"",half:1},
+  {name:"tag",label:"Tag",type:"select",options:CATNAMES,value:t.tag||"Life",half:1},
+  {name:"estimate",label:"Estimate",value:t.estimate||"",ph:"e.g. 30m",half:1},
+  {name:"note",label:"Note",type:"textarea",rows:2,value:t.note||""}],
+  onSubmit:d=>{if(!d.title.trim())return;
+   const v={title:d.title.trim(),date:d.date||dkey(),due:d.due,tag:d.tag,estimate:d.estimate,note:d.note};
+   if(existing)Object.assign(existing,v);
+   else S.tasks.push(Object.assign({id:uid(),starred:false,done:false,subtasks:[]},v));
+   persist();renderAll(true);toast(existing?"Task updated":"Task added",v.title+" \u00b7 "+fmtDate(v.date),"check","var(--mint)","var(--green)")}});
+}
+function focusForm(date){
+ const k=date||dkey();
+ formModal({eyebrow:"Focus",title:"Focus \u00b7 "+fmtDate(k),fields:[
+  {name:"minutes",label:"Focus minutes that day",type:"number",value:focusMinFor(k),half:1},
+  {name:"sessions",label:"Sessions",type:"number",value:focusSessFor(k),half:1},
+  {name:"date",label:"Date",type:"date",value:k}],
+  onSubmit:d=>{setFocusFor(d.date||k,+d.minutes||0,+d.sessions||0);
+   persist();renderAll(true);toast("Focus updated",dur(focusMinFor(d.date||k))+" \u00b7 "+fmtDate(d.date||k),"spark","var(--lav)","var(--purple)")}});
+}
+function pagesForm(date){
+ const k=date||dkey();
+ formModal({eyebrow:"Library",title:"Pages read \u00b7 "+fmtDate(k),fields:[
+  {name:"pages",label:"Pages that day",type:"number",value:S.library.pagesLog[k]||0},
+  {name:"date",label:"Date",type:"date",value:k}],
+  onSubmit:d=>{const day=d.date||k,v=Math.max(+d.pages||0,0);
+   if(v)S.library.pagesLog[day]=v;else delete S.library.pagesLog[day];
+   persist();renderAll(true);toast("Pages updated",v+" pages \u00b7 "+fmtDate(day),"library","var(--lav)","var(--purple)")}});
+}
 /* ---------- quick add + command ---------- */
 function parseQuick(text){
  const t=text.trim();let m;
@@ -1113,7 +1464,7 @@ function applyQuick(p){
  else if(p.type==="Event"){S.events.push({id:uid(),title:p.title,date:p.date,start:p.start,end:tstr(mins(p.start)+60),category:"Personal",where:"",notes:"",color:"#F2A007",checklist:[]});toast("Event added",p.title+" · "+fmtDate(p.date)+" "+p.start,"calendar","var(--actnav)","var(--blue)")}
  else if(p.type==="Note"){const n=istNow();S.notes.push({id:uid(),text:p.title,time:tstr(n.getHours()*60+n.getMinutes()),date:dkey()});toast("Note saved",p.title,"journal","var(--lav)","var(--purple)")}
  else if(p.type==="Habit"){S.habits.push({id:uid(),label:p.title,target:"",done:false,streak:0,doneDate:""});toast("Habit added",p.title,"flame","var(--pinkt)","var(--pink)")}
- else{S.tasks.push({id:uid(),title:p.title,tag:"Life",estimate:"",starred:false,done:false,subtasks:[],note:"",due:""});toast("Task added",p.title,"check","var(--mint)","var(--green)")}
+ else{S.tasks.push({id:uid(),title:p.title,tag:"Life",estimate:"",starred:false,done:false,subtasks:[],note:"",due:"",date:dkey()});toast("Task added",p.title,"check","var(--mint)","var(--green)")}
  persist();renderAll();
 }
 function quickAdd(){
@@ -1141,7 +1492,7 @@ function commandSearch(){
  const build=()=>{
   const q=inp.value.trim().toLowerCase();cmdItems=[];
   SECTIONS.forEach(([id,label,ic])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Go to",label,ic,run:()=>nav(id)})});
-  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log spend","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
+  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log spend","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Past logs — view & edit previous days","clock",()=>ACTIONS.history({dataset:{}})],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
   acts.forEach(([label,ic,run])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Do",label,ic,run})});
   if(q){
    S.tasks.filter(t=>t.title.toLowerCase().includes(q)).slice(0,4).forEach(t=>cmdItems.push({group:"Tasks",label:t.title,ic:"check",run:()=>nav("today")}));
@@ -1175,8 +1526,7 @@ function closeDay(){
 }
 /* ---------- profile, backup, reset ---------- */
 function makeBackup(){backup=JSON.parse(JSON.stringify(S));backupAt=new Date().toISOString();
- try{localStorage.setItem(LSB,JSON.stringify({state:backup,at:backupAt}))}catch(e){}
- if(syncConfigured()&&sb&&sbUser)pushCloud();}
+ try{localStorage.setItem(LSB,JSON.stringify({state:backup,at:backupAt}))}catch(e){}}
 function resetFlow(){
  confirmModal("Reset Rhythm?","This clears everything back to a clean, empty start. A full backup of your current data is saved automatically first, and you can restore it any time from your profile.","Back up & reset",()=>{
   makeBackup();const name=S.name,theme=S.theme;S=freshState(name);S.nameSet=true;S.theme=theme;persist();renderAll();
@@ -1189,10 +1539,21 @@ function exportBackup(){
  toast("Backup downloaded","Keep the file somewhere safe.","download","var(--mint)","var(--green)");
 }
 function profileModal(){
+ const gIcon='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
  const syncBlock=syncConfigured()
-  ?(sbUser?'<p class="small muted" style="margin:6px 0 12px">Signed in as <b style="color:var(--ink)">'+esc(sbUser.email)+'</b>. Your entries sync automatically and follow you to any device where you sign in.</p><button class="btn ghost" data-act="signOut">Sign out</button>'
-    :'<p class="small muted" style="margin:6px 0 12px">Sign in with your email and your entries will follow you to any device. We email you a sign-in link — no password.</p><form class="row" id="magicForm"><input class="inp" type="email" required placeholder="you@example.com" id="magicEmail"><button class="btn" type="submit">Email me a link</button></form>')
-  :'<p class="small muted" style="margin:6px 0 0">Saved on this device. To sync across devices, add your Supabase URL and anon key in the CONFIG block at the top of this file (see the setup guide).</p>';
+  ?(fbUser?'<p class="small muted" style="margin:6px 0 12px">Signed in as <b style="color:var(--ink)">'+esc(fbUser.email||fbUser.displayName||"")+'</b>. Your entries sync automatically — sign in on another device and your previous logs are there, ready to view and edit.</p>'
+    +'<p class="row small" style="margin:0 0 14px"><span class="syncdot" data-sync-dot></span><b data-sync-status>'+esc(syncLabel())+'</b></p>'
+    +'<div class="row" style="flex-wrap:wrap"><button class="btn soft" data-act="history">View past logs</button><button class="btn ghost" data-act="signOut">Sign out</button></div>'
+   :'<p class="small muted" style="margin:6px 0 12px">Sign in and your entries follow you to any device — previous logs included, and you can edit past days too. Only you can see your data.</p>'
+    +'<button class="gbtn" id="googleBtn" type="button">'+gIcon+' Continue with Google</button>'
+    +'<div class="row" style="margin:14px 0"><span style="flex:1;height:1px;background:var(--div)"></span><span class="small muted">or with email</span><span style="flex:1;height:1px;background:var(--div)"></span></div>'
+    +'<form id="authForm"><div class="field"><label>Email</label><input class="inp" type="email" required id="authEmail" placeholder="you@example.com" autocomplete="email"></div>'
+    +'<div class="field"><label>Password</label><input class="inp" type="password" required id="authPass" placeholder="At least 6 characters" autocomplete="current-password"></div>'
+    +'<div class="row" style="flex-wrap:wrap"><button class="btn" type="submit" id="signInBtn">Sign in</button>'
+    +'<button class="btn ghost" type="button" id="signUpBtn">Create account</button>'
+    +'<button class="btn ghost" type="button" id="forgotBtn">Forgot password?</button></div></form>')
+  :'<p class="small muted" style="margin:6px 0 12px">Saved on this device. To sync across devices, add your Firebase web config in the CONFIG block at the top of this file (the setup steps are written there).</p>'
+   +'<button class="btn soft" data-act="history">View past logs</button>';
  openModal('<div class="spread" style="margin-bottom:16px"><div><div class="eyebrow" style="color:var(--purple)">Profile</div><div class="serif" style="font-size:30px">'+esc(S.name)+'\'s Rhythm</div></div><button class="iconbtn" data-act="closeModal">'+icon("x")+'</button></div>'
  +'<form class="row" id="nameForm" style="margin-bottom:20px"><input class="inp" id="nameInput" value="'+esc(S.name)+'" placeholder="Your name"><button class="btn" type="submit">Save name</button></form>'
  +'<div class="eyebrow muted">Sync</div>'+syncBlock
@@ -1204,25 +1565,54 @@ function profileModal(){
  +'<div class="eyebrow muted" style="margin:24px 0 10px">Danger zone</div>'
  +'<button class="btn danger" data-act="reset">Reset Rhythm to a clean start</button>');
  $("#nameForm").onsubmit=e=>{e.preventDefault();const v=$("#nameInput").value.trim();if(v){S.name=v;S.nameSet=true;persist();renderAll();toast("Name saved","Hello, "+v,"user","var(--lav)","var(--purple)")}closeModal()};
- const mf=$("#magicForm");if(mf)mf.onsubmit=async e=>{e.preventDefault();const email=$("#magicEmail").value.trim();
-  try{const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href.split("#")[0]}});
-   if(error)throw error;closeModal();toast("Check your email","We sent a sign-in link to "+email,"send","var(--mint)","var(--green)")}
-  catch(err){toast("Could not send link",err.message||"Try again in a moment","x","var(--pinkt)","var(--pink)")}};
+ const authErr=e=>{const m=(e&&e.code)||"";
+  if(m.includes("wrong-password")||m.includes("invalid-credential")||m.includes("user-not-found"))return"That email and password do not match. New here? Tap Create account.";
+  if(m.includes("email-already-in-use"))return"That email already has an account — tap Sign in instead.";
+  if(m.includes("weak-password"))return"Please use a password of at least 6 characters.";
+  if(m.includes("invalid-email"))return"That email address does not look right.";
+  if(m.includes("popup-closed")||m.includes("cancelled-popup"))return"Google sign-in was closed before finishing.";
+  if(m.includes("popup-blocked"))return"Your browser blocked the Google popup. Allow popups for this page and try again.";
+  if(m.includes("network"))return"No connection right now. Check your internet and try again.";
+  return(e&&e.message)||"Something went wrong. Try again in a moment."};
+ const gb=$("#googleBtn");
+ if(gb)gb.onclick=async()=>{gb.disabled=true;
+  try{await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());closeModal()}
+  catch(e){gb.disabled=false;toast("Could not sign in",authErr(e),"x","var(--pinkt)","var(--pink)")}};
+ const af=$("#authForm");
+ if(af){
+  af.onsubmit=async e=>{e.preventDefault();
+   try{await fbAuth.signInWithEmailAndPassword($("#authEmail").value.trim(),$("#authPass").value);closeModal()}
+   catch(err){toast("Could not sign in",authErr(err),"x","var(--pinkt)","var(--pink)")}};
+  $("#signUpBtn").onclick=async()=>{
+   const email=$("#authEmail").value.trim(),pass=$("#authPass").value;
+   if(!email||!pass){toast("Almost there","Enter an email and a password first.","user","var(--cream)","var(--damb)");return}
+   try{await fbAuth.createUserWithEmailAndPassword(email,pass);closeModal();
+    toast("Account created","Your Rhythm now syncs to any device you sign in on.","spark","var(--mint)","var(--green)")}
+   catch(err){toast("Could not create account",authErr(err),"x","var(--pinkt)","var(--pink)")}};
+  $("#forgotBtn").onclick=async()=>{
+   const email=$("#authEmail").value.trim();
+   if(!email){toast("Enter your email first","Then tap Forgot password and we will email a reset link.","send","var(--cream)","var(--damb)");return}
+   try{await fbAuth.sendPasswordResetEmail(email);
+    toast("Check your email","A password reset link is on its way to "+email,"send","var(--mint)","var(--green)")}
+   catch(err){toast("Could not send reset link",authErr(err),"x","var(--pinkt)","var(--pink)")}};
+ }
+ setSyncStatus(syncStatus);
 }
 function namePrompt(){
  openModal('<div style="text-align:center;padding:8px 4px"><div class="eyebrow" style="color:var(--purple)">Welcome to Rhythm</div><div class="serif" style="font-size:40px;line-height:44px;margin:10px 0">Your days, in <em>rhythm.</em></div><p class="muted" style="max-width:420px;margin:0 auto 20px">A calm planner for tasks, health, money, family, reading and journaling. It starts clean and empty — everything here will be yours.</p>'
  +'<form id="welcomeForm"><input class="inp" id="welcomeName" value="Kee" style="text-align:center;font-size:18px;padding:14px" placeholder="Your name"><button class="btn" style="width:100%;padding:14px;margin-top:14px" type="submit">Start my Rhythm</button></form>'
+ +(syncConfigured()&&!fbUser?'<button class="btn ghost" style="width:100%;padding:13px;margin-top:10px" data-act="profile">Already use Rhythm on another device? Sign in</button>':"")
  +'<p class="saveNote" style="margin-top:14px">'+esc(saveNoteText())+" · currency ₹</p></div>");
  $("#welcomeForm").onsubmit=e=>{e.preventDefault();const v=$("#welcomeName").value.trim()||"Kee";S.name=v;S.nameSet=true;persist();closeModal();renderAll();toast("Welcome, "+v,"Add your first task, block or note whenever you're ready.","spark","var(--lav)","var(--purple)")};
 }
 /* ---------- actions ---------- */
 function nav(id){route=id;location.hash=id;renderAll();window.scrollTo({top:0,behavior:"smooth"})}
 function toggleTheme(){S.theme=S.theme==="dark"?"light":"dark";persist();renderAll()}
-function addWater(n){const before=S.health.water;S.health.water=clamp(S.health.water+n,0,12);const now=istNow();S.health.waterLast=tstr(now.getHours()*60+now.getMinutes());
+function addWater(n){const before=S.health.water;setWaterFor(dkey(),S.health.water+n);
  if(S.health.water>=8&&before<8)toast("Hydration goal reached","8 glasses — your bottle is full.","drop","var(--wtint)","var(--water)");
  persist();renderAll()}
 function plusPages(){const b=readingBook();if(!b)return;b.page=clamp(b.page+10,0,b.pages);S.library.pagesLog[dkey()]=(S.library.pagesLog[dkey()]||0)+10;
- const habit=S.habits.find(h=>/read/i.test(h.label));if(habit&&!habit.done){habit.done=true;habit.doneDate=dkey();habit.streak=(habit.streak||0)+1}
+ const habit=S.habits.find(h=>/read/i.test(h.label));if(habit&&!habit.done)toggleHabitFor(habit,dkey());
  persist();renderAll();toast("+10 pages",b.title+" · p."+b.page+" of "+b.pages,"library","var(--lav)","var(--purple)")}
 const ACTIONS={
  nav:el=>nav(el.dataset.id), navPlans:()=>{planTab="goals";nav("plans")},
@@ -1230,15 +1620,15 @@ const ACTIONS={
  theme:()=>toggleTheme(), reset:()=>{closeModal();resetFlow()}, profile:()=>profileModal(),
  exportBackup:()=>exportBackup(),
  importBackup:()=>$("#importFile").click(),
- restoreBackup:()=>{if(!backup)return;confirmModal("Restore backup?","Your current data will be replaced by the backup from "+new Date(backupAt).toLocaleString("en-IN",{timeZone:TZ})+".","Restore",()=>{S=Object.assign(freshState(backup.name),JSON.parse(JSON.stringify(backup)));persist();renderAll();toast("Backup restored","Welcome back, "+S.name,"reset","var(--mint)","var(--green)")})},
- signOut:async()=>{if(sb)await sb.auth.signOut();sbUser=null;closeModal();renderAll();toast("Signed out","Your synced data stays safe in your account.","user","var(--lav)","var(--purple)")},
+ restoreBackup:()=>{if(!backup)return;confirmModal("Restore backup?","Your current data will be replaced by the backup from "+new Date(backupAt).toLocaleString("en-IN",{timeZone:TZ})+".","Restore",()=>{S=normalizeState(JSON.parse(JSON.stringify(backup)));persist();renderAll();toast("Backup restored","Welcome back, "+S.name,"reset","var(--mint)","var(--green)")})},
+ signOut:async()=>{try{if(fbAuth)await fbAuth.signOut()}catch(e){}fbUser=null;setSyncStatus("signedout");closeModal();renderAll();toast("Signed out","Your logs stay safe in your account, ready on any device.","user","var(--lav)","var(--purple)")},
  hideNotes:()=>{S.notesVisible=false;document.body.classList.remove("notesopen");persist();renderAll()},
  showNotes:()=>{S.notesVisible=true;document.body.classList.add("notesopen");persist();renderAll()},
  cycleWeather:()=>{S.weather=S.weather==="clear"?"cloudy":"clear";persist();renderAll();toast(S.weather==="clear"?"Clear skies":"Clouds rolling in","Chennai · "+(S.weather==="clear"?"29°":"27°"),"sun","var(--cream)","var(--damb)")},
  sky:el=>{S.sky=el.dataset.id;persist();renderAll()},
  closeDay:()=>closeDay(), goodNight:()=>{S.sky="night";persist();closeModal();renderAll()},
  addWater:()=>addWater(1), undoWater:()=>addWater(-1),
- setWater:el=>{S.health.water=+el.dataset.id;const now=istNow();S.health.waterLast=tstr(now.getHours()*60+now.getMinutes());persist();renderAll()},
+ setWater:el=>{setWaterFor(dkey(),+el.dataset.id);persist();renderAll()},
  plusPages:()=>plusPages(),
  addEvent:()=>eventForm(null), addEventOn:el=>eventForm(null,el.dataset.id),
  openEvent:el=>openDrawer(el.dataset.id),
@@ -1259,13 +1649,13 @@ const ACTIONS={
   if(focusTimer.running){clearInterval(focusTimer.int);focusTimer.running=false;renderAll();return}
   focusTimer.running=true;renderAll();
   focusTimer.int=setInterval(()=>{focusTimer.left--;
-   if(focusTimer.left<=0){clearInterval(focusTimer.int);focusTimer.running=false;S.focus.sessions++;S.focus.minutes+=S.focus.preset;S.focus.log[dkey()]=(S.focus.log[dkey()]||0)+S.focus.preset;focusTimer.left=S.focus.preset*60;persist();renderAll();toast("Session complete",S.focus.preset+" minutes of focus — plant earned in your garden","spark","var(--mint)","var(--green)");return}
+   if(focusTimer.left<=0){clearInterval(focusTimer.int);focusTimer.running=false;S.focus.sessions++;S.focus.minutes+=S.focus.preset;S.focus.log[dkey()]=S.focus.minutes;S.focus.sessionsLog[dkey()]=S.focus.sessions;focusTimer.left=S.focus.preset*60;persist();renderAll();toast("Session complete",S.focus.preset+" minutes of focus — plant earned in your garden","spark","var(--mint)","var(--green)");return}
    const c=$("#focusClock");if(c)c.textContent=String(Math.floor(focusTimer.left/60)).padStart(2,"0")+":"+String(focusTimer.left%60).padStart(2,"0");
   },1000)},
  addHabit:()=>FORMS.addHabit(),
- toggleHabit:el=>{const h=S.habits.find(x=>x.id===el.dataset.id);if(h){h.done=!h.done;if(h.done){h.doneDate=dkey();h.streak=(h.streak||0)+1}else h.streak=Math.max((h.streak||1)-1,0)}persist();renderAll()},
+ toggleHabit:el=>{const h=S.habits.find(x=>x.id===el.dataset.id);if(h)toggleHabitFor(h,dkey());persist();renderAll()},
  delHabit:el=>{S.habits=S.habits.filter(x=>x.id!==el.dataset.id);persist();renderAll()},
- setMood:el=>{S.mood[dkey()]=+el.dataset.id;persist();renderAll();toast("Mood noted",MOODS[+el.dataset.id-1][0]+" — thanks for checking in","health","var(--pinkt)","var(--pink)")},
+ setMood:el=>{setMoodFor(dkey(),+el.dataset.id);persist();renderAll();toast("Mood noted",MOODS[+el.dataset.id-1][0]+" — thanks for checking in","health","var(--pinkt)","var(--pink)")},
  calDay:el=>{calSel=el.dataset.id;calCursor=calSel.slice(0,7);renderAll(true)},
  calNav:el=>{const[y,m]=calCursor.split("-").map(Number);const d=new Date(y,m-1+(+el.dataset.id),1);calCursor=dkey(d).slice(0,7);renderAll(true)},
  calToday:()=>{calSel=dkey();calCursor=dkey().slice(0,7);renderAll(true)},
@@ -1286,7 +1676,7 @@ const ACTIONS={
  flipTrip:el=>{if(el.target.closest("button,form,input"))return;flippedTrips.has(el.dataset.id)?flippedTrips.delete(el.dataset.id):flippedTrips.add(el.dataset.id);renderAll(true)},
  togglePack:el=>{const t=S.trips.find(x=>x.id===el.dataset.id);const p=(t.packing||[]).find(x=>x.id===el.dataset.sub);if(p)p.done=!p.done;persist();renderAll(true)},
  togglePlan:el=>{const p=(S.weekPlans[el.dataset.day]||[]).find(x=>x.id===el.dataset.id);if(p)p.done=!p.done;persist();renderAll(true)},
- delPlan:el=>{S.weekPlans[el.dataset.day]=(S.weekPlans[el.dataset.day]||[]).filter(x=>x.id!==el.dataset.id);persist();renderAll(true)},
+ delPlan:el=>{const day=el.dataset.day||histDate;S.weekPlans[day]=(S.weekPlans[day]||[]).filter(x=>x.id!==el.dataset.id);persist();renderAll(true)},
  saveReview:()=>{S.review.wins=$("#revWins").value;S.review.lessons=$("#revLessons").value;persist();toast("Review saved","See you next week, "+S.name,"journal","var(--lav)","var(--purple)")},
  addExercise:()=>FORMS.addExercise(),
  delExercise:el=>{S.health.workouts=S.health.workouts.filter(x=>x.id!==el.dataset.id);persist();renderAll()},
@@ -1336,10 +1726,41 @@ const ACTIONS={
  shufflePrompt:()=>{promptIdx++;renderAll(true)},
  journalMood:el=>{journalMood=+el.dataset.id;renderAll(true);const t=$("#journalText");if(t)t.focus()},
  saveJournal:()=>{const text=$("#journalText").value.trim();if(!text)return;
-  S.journal.push({id:uid(),date:dkey(),text,mood:journalMood||S.mood[dkey()]||0,tags:$("#journalTags").value.trim(),gratitude:$("#journalGrat").value.trim()});
-  if(journalMood)S.mood[dkey()]=journalMood;journalMood=0;persist();renderAll();toast("Entry saved","A line a day is enough.","journal","var(--lav)","var(--purple)")},
+  const day=($("#journalDate")&&$("#journalDate").value)||dkey();
+  S.journal.push({id:uid(),date:day,text,mood:journalMood||S.mood[day]||0,tags:$("#journalTags").value.trim(),gratitude:$("#journalGrat").value.trim()});
+  if(journalMood)setMoodFor(day,journalMood);journalMood=0;persist();renderAll();toast("Entry saved",fmtDate(day)+" · a line a day is enough.","journal","var(--lav)","var(--purple)")},
  expandEntry:el=>{expandedEntry=expandedEntry===el.dataset.id?null:el.dataset.id;renderAll(true)},
- delEntry:el=>{S.journal=S.journal.filter(x=>x.id!==el.dataset.id);persist();renderAll()}
+ delEntry:el=>{S.journal=S.journal.filter(x=>x.id!==el.dataset.id);persist();renderAll(true)},
+ history:el=>{if(el.dataset&&el.dataset.id)histDate=el.dataset.id;closeModal();nav("history")},
+ histPrev:()=>{histDate=addDays(histDate,-1);renderAll(true)},
+ histNext:()=>{if(histDate<dkey())histDate=addDays(histDate,1);renderAll(true)},
+ histToday:()=>{histDate=dkey();renderAll(true)},
+ histDay:el=>{histDate=el.dataset.id;renderAll(true)},
+ histMood:el=>{const v=+el.dataset.id;setMoodFor(histDate,S.mood[histDate]===v?0:v);persist();renderAll(true);
+  toast("Mood updated",fmtDate(histDate)+(S.mood[histDate]?" · "+MOODS[S.mood[histDate]-1][0]:" · cleared"),"health","var(--pinkt)","var(--pink)")},
+ histWater:el=>{setWaterFor(histDate,waterFor(histDate)+(+el.dataset.n));persist();renderAll(true)},
+ histSteps:()=>stepsForm(histDate),
+ histFocus:()=>focusForm(histDate),
+ histPages:()=>pagesForm(histDate),
+ toggleHabitOn:el=>{const h=S.habits.find(x=>x.id===el.dataset.id);if(h)toggleHabitFor(h,histDate);persist();renderAll(true)},
+ addJournalOn:()=>journalEntryForm(null,histDate),
+ editEntry:el=>journalEntryForm(S.journal.find(x=>x.id===el.dataset.id)),
+ addTxOn:el=>txForm(null,el.dataset.id||histDate),
+ editTx:el=>txForm(S.money.tx.find(x=>x.id===el.dataset.id)),
+ addMealOn:()=>mealForm(null,histDate),
+ editMeal:el=>mealForm(S.health.meals.find(x=>x.id===el.dataset.id)),
+ addSleepOn:()=>sleepForm(null,histDate),
+ editSleep:el=>sleepForm(S.health.sleep.find(x=>x.id===el.dataset.id)),
+ delSleep:el=>{S.health.sleep=S.health.sleep.filter(x=>x.id!==el.dataset.id);persist();renderAll(true)},
+ addWeightOn:()=>weightForm(null,histDate),
+ editWeight:el=>weightForm(S.health.weight.find(x=>x.id===el.dataset.id)),
+ delWeight:el=>{S.health.weight=S.health.weight.filter(x=>x.id!==el.dataset.id);persist();renderAll(true)},
+ addWorkoutOn:()=>workoutForm(null,histDate),
+ editExercise:el=>workoutForm(S.health.workouts.find(x=>x.id===el.dataset.id)),
+ addNoteOn:()=>noteForm(null,histDate),
+ editNote:el=>noteForm(S.notes.find(x=>x.id===el.dataset.id)),
+ addTaskOn:()=>taskForm(null,histDate),
+ editTask:el=>taskForm(S.tasks.find(x=>x.id===el.dataset.id))
 };
 document.addEventListener("click",e=>{
  const el=e.target.closest("[data-act]");if(!el)return;
@@ -1355,13 +1776,13 @@ $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeModal
 $("#importFile").addEventListener("change",e=>{
  const file=e.target.files[0];if(!file)return;
  file.text().then(txt=>{try{const p=JSON.parse(txt);const st=p.state||p;if(!st||typeof st!=="object")throw new Error("bad file");
-  makeBackup();S=Object.assign(freshState(st.name),st);S.nameSet=true;persist();closeModal();renderAll();
+  makeBackup();S=normalizeState(st);S.nameSet=true;persist();closeModal();renderAll();
   toast("Backup restored","Welcome back, "+S.name,"upload","var(--mint)","var(--green)")}
  catch(err){toast("Could not read that file","Please choose a Rhythm backup JSON.","x","var(--pinkt)","var(--pink)")}});
  e.target.value="";
 });
 /* ---------- render + bindings ---------- */
-const VIEWS={today:viewToday,calendar:viewCalendar,plans:viewPlans,health:viewHealth,money:viewMoney,family:viewFamily,library:viewLibrary,journal:viewJournal};
+const VIEWS={today:viewToday,calendar:viewCalendar,plans:viewPlans,health:viewHealth,money:viewMoney,family:viewFamily,library:viewLibrary,journal:viewJournal,history:viewHistory};
 function renderAll(keepScroll){
  const y=window.scrollY;
  document.body.classList.toggle("dark",S.theme==="dark");
@@ -1373,7 +1794,7 @@ function renderAll(keepScroll){
 function bindView(){
  const tf=$("#taskForm");
  if(tf){const inp=$("#taskInput"),add=$("#taskAdd");inp.oninput=()=>add.disabled=!inp.value.trim();
-  tf.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;S.tasks.push({id:uid(),title:v,tag:"Life",estimate:"",starred:S.tasks.filter(t=>t.starred).length<3,done:false,subtasks:[],note:"",due:""});persist();renderAll()}}
+  tf.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;S.tasks.push({id:uid(),title:v,tag:"Life",estimate:"",starred:S.tasks.filter(t=>t.starred).length<3,done:false,subtasks:[],note:"",due:"",date:dkey()});persist();renderAll()}}
  $$(".subform").forEach(f=>f.onsubmit=e=>{e.preventDefault();const inp=f.querySelector("input");const t=S.tasks.find(x=>x.id===f.dataset.id);if(inp.value.trim()&&t){t.subtasks=t.subtasks||[];t.subtasks.push({id:uid(),title:inp.value.trim(),done:false});persist();renderAll(true)}});
  const ft=$("#focusTask");if(ft)ft.onchange=()=>focusTimer.taskId=ft.value;
  const sf=$("#spendForm");
@@ -1381,8 +1802,9 @@ function bindView(){
   amt.oninput=()=>btn.disabled=!(+amt.value>0);
   $$("#spendCats .chip").forEach(b=>b.onclick=()=>{cat=b.dataset.cat;$$("#spendCats .chip").forEach(x=>x.classList.toggle("on",x===b));btn.textContent=cat==="Income"?"Log income":"Log it"});
   sf.onsubmit=e=>{e.preventDefault();const v=+amt.value;if(!v)return;const note=sf.querySelector("[name=note]").value.trim();
-   S.money.tx.push({id:uid(),date:dkey(),amount:cat==="Income"?Math.abs(v):-Math.abs(v),category:cat,note:note||cat});
-   persist();renderAll();toast(cat==="Income"?"Income logged":"Spend logged",inr(v)+" · "+(note||cat),"money","var(--cream)","var(--damb)")}}
+   const day=sf.querySelector("[name=date]").value||dkey();
+   S.money.tx.push({id:uid(),date:day,amount:cat==="Income"?Math.abs(v):-Math.abs(v),category:cat,note:note||cat});
+   persist();renderAll();toast(cat==="Income"?"Income logged":"Spend logged",inr(v)+" · "+(note||cat)+" · "+fmtDate(day),"money","var(--cream)","var(--damb)")}}
  const shf=$("#sharedForm");
  if(shf)shf.onsubmit=e=>{e.preventDefault();const inp=$("#sharedInput");if(!inp.value.trim())return;S.family.shared.push({id:uid(),title:inp.value.trim(),qty:"",done:false});persist();renderAll(true)};
  $$(".packform").forEach(f=>f.onsubmit=e=>{e.preventDefault();const inp=f.querySelector("input");const t=S.trips.find(x=>x.id===f.dataset.id);if(inp.value.trim()&&t){t.packing=t.packing||[];t.packing.push({id:uid(),title:inp.value.trim(),done:false});persist();renderAll(true)}});
@@ -1399,6 +1821,14 @@ function bindView(){
  const jt=$("#journalText");
  if(jt){const save=$("#journalSave"),wc=$("#wordCount");
   jt.oninput=()=>{const words=jt.value.trim()?jt.value.trim().split(/\s+/).length:0;wc.textContent=words+" word"+(words===1?"":"s");save.disabled=!jt.value.trim()}}
+ const hd=$("#histDateInput");
+ if(hd)hd.onchange=()=>{if(hd.value){histDate=hd.value>dkey()?dkey():hd.value;renderAll(true)}};
+ const hpf=$("#histPlanForm");
+ if(hpf)hpf.onsubmit=e=>{e.preventDefault();const inp=hpf.querySelector("input");if(!inp.value.trim())return;
+  S.weekPlans[histDate]=S.weekPlans[histDate]||[];
+  S.weekPlans[histDate].push({id:uid(),title:inp.value.trim(),tag:"Personal",done:false});
+  persist();renderAll(true)};
+ setSyncStatus(syncStatus);
  bindTimelineDrag();
 }
 function bindTimelineDrag(){
@@ -1425,30 +1855,67 @@ function bindTimelineDrag(){
 setInterval(()=>{const c=$("#liveClock");if(c){const n=istNow();c.textContent=tstr(n.getHours()*60+n.getMinutes())+":"+String(n.getSeconds()).padStart(2,"0")}},1000);
 window.addEventListener("hashchange",()=>{const h=location.hash.replace("#","");if(VIEWS[h]&&h!==route){route=h;renderAll()}});
 window.addEventListener("resize",()=>{document.body.classList.toggle("nonotes",!S.notesVisible&&window.innerWidth>=1280)});
-/* ---------- Supabase sync (optional) ---------- */
+/* ---------- Firebase sync (optional) ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement("script");
+ sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+function applyRemoteState(remoteState,remoteBackup,remoteBackupAt){
+ const jt=$("#journalText"),savedText=jt?jt.value:"";
+ const ni=$("#noteInput"),savedNote=ni?ni.value:"";
+ S=normalizeState(JSON.parse(JSON.stringify(remoteState)));
+ if(remoteBackup){backup=remoteBackup;backupAt=remoteBackupAt||backupAt;
+  try{localStorage.setItem(LSB,JSON.stringify({state:backup,at:backupAt}))}catch(e){}}
+ dayRollover();writeLocal();renderAll(true);
+ const jt2=$("#journalText");if(jt2&&savedText){jt2.value=savedText;jt2.dispatchEvent(new Event("input"))}
+ const ni2=$("#noteInput");if(ni2&&savedNote){ni2.value=savedNote;ni2.dispatchEvent(new Event("input"))}
+}
+function attachDocListener(user){
+ if(unsubDoc)unsubDoc();
+ firstSnapshotFor=user.uid;
+ unsubDoc=fbDb.collection("users").doc(user.uid).onSnapshot(snap=>{
+  const first=firstSnapshotFor===user.uid;firstSnapshotFor=null;
+  if(snap.metadata.hasPendingWrites){setSyncStatus(navigator.onLine===false?"offline":"saving");return}
+  if(!snap.exists||!snap.data()||!snap.data().state){
+   if(first){pushCloud();if(hasLocalData(S))toast("Synced","Your entries are now saved to your account and will follow you.","spark","var(--mint)","var(--green)")}
+   setSyncStatus("synced");return}
+  const data=snap.data(),remoteJSON=JSON.stringify(data.state);
+  if(remoteJSON===lastPushedJSON||remoteJSON===JSON.stringify(S)){setSyncStatus("synced");return}
+  if(first&&hasLocalData(S)){
+   makeBackup();
+   applyRemoteState(data.state,data.backup,data.backupAt);
+   toast("Welcome back, "+S.name,"Your saved logs loaded from your account. Entries that were only on this device were kept as a backup in your profile.","spark","var(--mint)","var(--green)");
+  }else{
+   applyRemoteState(data.state,data.backup,data.backupAt);
+   toast(first?"Synced":"Updated","Your Rhythm followed you here, "+S.name+" — previous logs included.","spark","var(--mint)","var(--green)");
+  }
+  setSyncStatus(snap.metadata.fromCache&&navigator.onLine===false?"offline":"synced");
+ },err=>{setSyncStatus("error")});
+}
 async function initSync(){
- if(!syncConfigured())return;
- if(!window.supabase){await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)}).catch(()=>{})}
- if(!window.supabase)return;
+ if(!syncConfigured()){setSyncStatus("device");return}
+ setSyncStatus("signedout");
  try{
-  sb=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);
-  const{data}=await sb.auth.getSession();
-  sbUser=data.session?data.session.user:null;
-  sb.auth.onAuthStateChange(async(_evt,session)=>{sbUser=session?session.user:null;if(sbUser)await pullCloud();renderAll(true)});
-  if(sbUser)await pullCloud();
- }catch(e){/* stay on-device */}
+  const base="https://www.gstatic.com/firebasejs/10.12.2/";
+  await loadScript(base+"firebase-app-compat.js");
+  await loadScript(base+"firebase-auth-compat.js");
+  await loadScript(base+"firebase-firestore-compat.js");
+  if(!window.firebase)throw new Error("sdk");
+  if(!firebase.apps.length)firebase.initializeApp(CONFIG.FIREBASE_CONFIG);
+  fbAuth=firebase.auth();fbDb=firebase.firestore();
+  try{await fbDb.enablePersistence({synchronizeTabs:true})}catch(e){/* private mode etc. */}
+  await new Promise(resolve=>{
+   let settled=false;const done=()=>{if(!settled){settled=true;resolve()}};
+   setTimeout(done,5000);
+   fbAuth.onAuthStateChanged(user=>{
+    fbUser=user||null;
+    if(user){setSyncStatus("saving");attachDocListener(user);
+     setTimeout(done,1200)}
+    else{if(unsubDoc){unsubDoc();unsubDoc=null}setSyncStatus("signedout");renderAll(true);done()}
+   });
+  });
+ }catch(e){setSyncStatus("error")/* stay on-device */}
 }
-async function pullCloud(){
- if(!sb||!sbUser)return;
- try{
-  const{data,error}=await sb.from("rhythm_state").select("state,backup,display_name").eq("user_id",sbUser.id).maybeSingle();
-  if(error)throw error;
-  if(data&&data.state&&Object.keys(data.state).length){
-   S=Object.assign(freshState(data.display_name),data.state);backup=data.backup||backup;dayRollover();
-   toast("Synced","Your Rhythm followed you here, "+S.name,"spark","var(--mint)","var(--green)");
-  }else{await pushCloud()}
- }catch(e){}
-}
+window.addEventListener("online",()=>{if(fbUser){setSyncStatus("saving");pushCloud()}});
+window.addEventListener("offline",()=>{if(fbUser)setSyncStatus("offline")});
 /* ---------- boot ---------- */
 loadLocal();dayRollover();
 const startHash=location.hash.replace("#","");if(VIEWS[startHash])route=startHash;
