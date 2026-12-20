@@ -231,8 +231,6 @@ body.dark .stat::after{background:rgba(255,255,255,.05)}
 .logdot{width:7px;height:7px;border-radius:50%;background:var(--coral);display:inline-block;margin:2px 2px 0 0}
 .stepper{display:inline-flex;align-items:center;gap:10px}
 .stepper button{width:38px;height:38px;border-radius:50%;background:var(--track);font-size:19px;font-weight:700;display:grid;place-items:center}
-.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px;border-radius:999px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-weight:600;font-size:14px}
-body.dark .gbtn{background:#131314;color:#e3e3e3;border-color:#444746}
 .histrow{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--div)}
 .histrow:last-child{border-bottom:0}
 /* login gate (Firebase configured + signed out) */
@@ -341,7 +339,6 @@ select.inp option,.focuscard select option{color:#16283f}
 #loader{background:transparent;color:#fff;text-shadow:0 2px 24px rgba(16,36,66,.5)}
 #loginGate{background:transparent}
 .gatecard{background:rgba(20,36,62,.50);border:1px solid rgba(255,255,255,.32)}
-body.dark .gbtn{background:#fff;color:#1f1f1f;border-color:transparent}
 .composer input{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.24);color:#fff}
 .composer input::placeholder{color:rgba(255,255,255,.55)}
 .composer input:focus{border-color:rgba(255,255,255,.65);background:rgba(18,34,60,.55)}
@@ -706,8 +703,6 @@ body:not(.dark) .stepper button{background:rgba(255,252,255,.6);color:var(--ink)
 body.dark .stepper button{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.22)}
 body:not(.dark) .bar{background:rgba(122,82,140,.18)}
 body.dark .bar{background:rgba(255,255,255,.20)}
-body:not(.dark) .gbtn{background:#fff;color:#1f1f1f;border-color:rgba(122,82,140,.3)}
-body.dark .gbtn{background:#fff;color:#1f1f1f;border-color:transparent}
 body:not(.dark) .gateerr{background:var(--pinkt);color:#a12450}
 body.dark .gateerr{background:var(--pinkt);color:#ffd9e4}
 .gatetheme{position:absolute;top:16px;right:16px}
@@ -1006,10 +1001,10 @@ body.male .inp[aria-invalid="true"]{border-color:#e5534b;box-shadow:0 0 0 1px #e
 body:not(.dark) .authLink{color:#c23a6e}
 body.male:not(.dark) .authLink{color:#1f6fc4}
 body.male.dark .authLink{color:#7cc4ff}
-.authForgotRow{display:flex;justify-content:flex-end;margin:-4px 0 8px}
+.authForgotRow{display:flex;justify-content:flex-end;margin:-4px 0 2px}
+.authForgotHint{margin:0 2px 14px}
 .gateerr.ok{background:var(--mint);color:var(--green)}
 body:not(.dark) .gateerr.ok{color:#0f6b4f}
-.gatecard .gbtn{min-height:50px}
 @media(max-width:767px){
  .gatecard{padding:22px 20px}
  .gatecard .serif{font-size:36px!important;line-height:40px!important}
@@ -1080,7 +1075,8 @@ body:not(.dark) .gateerr.ok{color:#0f6b4f}
    SETUP (once, in the Firebase console):
    1. Create a project, add a Web app, paste its config here.
    2. Authentication -> Sign-in method: enable
-      "Email/Password" and "Google".
+      "Email/Password" only. (No Google sign-in: accounts use
+      a password created just for Rhythm.)
    3. Authentication -> Settings -> Authorized domains:
       add your GitHub Pages domain (e.g. deekay0618.github.io).
    4. Firestore Database -> create database (production mode),
@@ -1187,41 +1183,25 @@ let fbAuth=null, fbDb=null, fbUser=null, saveTimer=null, unsubDoc=null;
 let syncStatus="device"; /* device | signedout | saving | synced | offline | error */
 let lastPushedJSON="", applyingRemote=false, firstSnapshotFor=null;
 let authReady=false, pendingName=null; /* login-gate name, applied to a brand-new account */
-const GOOGLE_ICON='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function authErrorMessage(e){const m=(e&&e.code)||"";
  if(m.includes("wrong-password")||m.includes("invalid-credential")||m.includes("user-not-found"))return"That email and password do not match. Use the password you created for Rhythm, tap Forgot password to reset it, or create an account if you are new here.";
- if(m.includes("email-already-in-use"))return"That email already has a Rhythm account — sign in with your Rhythm password instead.";
+ if(m.includes("email-already-in-use"))return"That email already has a Rhythm account — sign in with your Rhythm password, or tap Forgot password on the Sign in tab to set one. That also works if you first joined with Google.";
  if(m.includes("weak-password"))return"Please use a Rhythm password of at least 8 characters.";
  if(m.includes("invalid-email"))return"That email address does not look right.";
- if(m.includes("operation-not-allowed"))return"This sign-in option is not enabled yet. Please sign in with email below, or enable it in Firebase Authentication \u2192 Sign-in method.";
- if(m.includes("operation-not-supported")||m.includes("web-storage-unsupported"))return"Google sign-in is not supported in this browser view. Open Rhythm in Safari or Chrome \u2014 not inside WhatsApp or Instagram \u2014 or sign in with email below.";
- if(m.includes("popup-closed")||m.includes("cancelled-popup"))return"Google sign-in was closed before finishing. Try again, or sign in with email below.";
- if(m.includes("popup-blocked"))return"Your browser blocked the Google sign-in window. Allow popups for this page and try again, or sign in with email below.";
- if(m.includes("unauthorized-domain"))return"This site is not authorised for sign-in yet. Add its domain in Firebase Authentication \u2192 Settings \u2192 Authorized domains, or sign in with email below.";
- if(m.includes("account-exists-with-different-credential"))return"An account already exists with this email using a different sign-in method. Sign in with email below.";
+ if(m.includes("operation-not-allowed"))return"Email sign-in is not enabled yet. Enable Email/Password in Firebase Authentication \u2192 Sign-in method.";
+ if(m.includes("operation-not-supported")||m.includes("web-storage-unsupported"))return"Sign-in is not supported in this browser view. Open Rhythm in Safari or Chrome \u2014 not inside WhatsApp or Instagram \u2014 and try again.";
+ if(m.includes("unauthorized-domain"))return"This site is not authorised for sign-in yet. Add its domain in Firebase Authentication \u2192 Settings \u2192 Authorized domains.";
+ if(m.includes("account-exists-with-different-credential"))return"An account already exists with this email. Sign in with your Rhythm password, or use Forgot password to set one.";
  if(m.includes("too-many-requests"))return"Too many attempts. Please wait a little, then try again.";
  if(m.includes("user-disabled"))return"This account has been disabled.";
  if(m.includes("network"))return"No connection right now. Check your internet and try again.";
- return"Something went wrong signing in. Try again in a moment, or sign in with email below."}
-/* Google sign-in MUST use a popup, never a redirect: on iOS Safari the
-   auth handler lives on a different domain (rhythm-9f2e7.firebaseapp.com)
-   than the app (deekay0618.github.io), so signInWithRedirect loses its
-   sessionStorage state to storage partitioning and strands the user on
-   Firebase's blank "missing initial state" page. The popup returns via
-   postMessage and stays in-app, where errors can be shown friendly.
-   Call this synchronously from the click handler \u2014 awaiting anything
-   first loses the user gesture and iOS blocks the popup. */
-function googleSignIn(){
- const provider=new firebase.auth.GoogleAuthProvider();
- provider.setCustomParameters({prompt:"select_account"});
- return fbAuth.signInWithPopup(provider);
-}
+ return"Something went wrong signing in. Check your details and try again in a moment."}
 /* ---------- account forms: create a dedicated Rhythm password ----------
    Two clear modes everywhere an account is asked for (login gate and
    profile sync): "Create account" (name, email, create + confirm a
    password made just for Rhythm, min 8 chars, show/hide, strength
    hint) and "Sign in" (email + that Rhythm password, forgot link).
-   Google stays a secondary option below. Validation runs before any
+   There is no Google sign-in. Validation runs before any
    Firebase call, so a short or mismatched password never leaves the
    page. Sign-in deliberately has no minimum length, so accounts made
    before the 8-character rule keep working. */
@@ -1286,7 +1266,7 @@ function authFormsHTML(prefix,opts){
     'autocomplete="email" inputmode="email"',"you@example.com")
  +pwFieldHTML(prefix+"CreatePass","Create a password for Rhythm","new-password",
     "At least 8 characters",
-    '<p class="fieldHint">Choose a password just for Rhythm. It does not need to be your email or Google password.</p>'
+    '<p class="fieldHint">Choose a password just for Rhythm. It does not need to be your email password.</p>'
     +'<div class="pwStrength"><div class="pwBar" aria-hidden="true"><i id="'+prefix+'PwBar"></i></div>'
     +'<p class="pwLabel" id="'+prefix+'PwLabel" aria-live="polite">'
     +passwordStrength("").label+'</p></div>')
@@ -1302,14 +1282,12 @@ function authFormsHTML(prefix,opts){
  +pwFieldHTML(prefix+"Pass","Password","current-password","Your Rhythm password")
  +'<div class="authForgotRow"><button class="authLink" type="button" id="'
  +prefix+'Forgot">Forgot password?</button></div>'
+ +'<p class="fieldHint authForgotHint">Existing account? Enter your email above, '
+ +'then tap <b>Forgot password?</b> and we will email you a link to set a new '
+ +'Rhythm password. This also works if you first joined with Google.</p>'
  +'<button class="btn" type="submit" id="'+prefix+'SignInBtn" style="width:100%">Sign in</button>'
  +'<p class="authSwitch">New to Rhythm? '
- +'<button class="authLink" type="button" data-auth-switch="create">Create account</button></p></form>'
- +'<div class="row" style="margin:18px 0 14px"><span style="flex:1;height:1px;background:var(--div)"></span>'
- +'<span class="small muted">or continue with</span>'
- +'<span style="flex:1;height:1px;background:var(--div)"></span></div>'
- +'<button class="gbtn" id="'+prefix+'Google" type="button" style="padding:13px">'
- +GOOGLE_ICON+' Continue with Google</button>';
+ +'<button class="authLink" type="button" data-auth-switch="create">Create account</button></p></form>';
 }
 function bindAuthForms(prefix,opts){
  opts=opts||{};
@@ -1330,7 +1308,7 @@ function bindAuthForms(prefix,opts){
   if(err){err.textContent=message||"";err.hidden=!message}};
  const busy=b=>{[rootCreate,rootSign].forEach(f=>
    f.querySelectorAll("button,input").forEach(x=>{x.disabled=b}));
-  [el("TabCreate"),el("TabSignIn"),el("Google")].forEach(x=>{if(x)x.disabled=b})};
+  [el("TabCreate"),el("TabSignIn")].forEach(x=>{if(x)x.disabled=b})};
  const createPass=el("CreatePass"),confirmPass=el("ConfirmPass");
  const resetPwToggles=()=>{[rootCreate,rootSign].forEach(f=>
   f.querySelectorAll("[data-pw-toggle]").forEach(btn=>{
@@ -1422,21 +1400,20 @@ function bindAuthForms(prefix,opts){
    if(opts.onDone)opts.onDone()}
   catch(err){busy(false);showError(authErrorMessage(err))}};
  el("Forgot").onclick=async()=>{
-  const email=validateEmail(el("Email"));
-  if(!email){el("Email").focus();return}
+  const emailInput=el("Email");
+  if(!emailInput.value.trim()){
+   setFieldError(emailInput,"Enter your email above first, then tap Forgot password.");
+   emailInput.focus();return}
+  const email=validateEmail(emailInput);
+  if(!email){emailInput.focus();return}
   if(!needAuth())return;
   busy(true);
   try{await fbAuth.sendPasswordResetEmail(email);busy(false);
-   showNotice("Check your email — a password reset link is on its way to "+email
-    +". Use it to choose a new Rhythm password.")}
+   showNotice("Check your email \u2014 if an account exists for "+email
+    +", a password reset link is on its way (check spam too). "
+    +"Use it to choose a new Rhythm password, then sign in here with it. "
+    +"This also sets a Rhythm password if you first joined with Google.")}
   catch(err){busy(false);showError(authErrorMessage(err))}};
- el("Google").onclick=()=>{if(!needAuth())return;captureName();
-  let p;try{p=googleSignIn()}catch(err){showError(authErrorMessage(err));return}
-  busy(true);
-  p.then(()=>{if(opts.onDone)opts.onDone()})
-   .catch(err=>{busy(false);showError(authErrorMessage(err));
-    if(/popup|operation-not/.test((err&&err.code)||"")){
-     const em=mode==="create"?el("CreateEmail"):el("Email");if(em)em.focus()}})};
  setMode(mode);
  return{setMode,getMode:()=>mode};
 }
@@ -3242,8 +3219,7 @@ async function initSync(){
   if(!window.firebase)throw new Error("sdk");
   if(!firebase.apps.length)firebase.initializeApp(CONFIG.FIREBASE_CONFIG);
   fbAuth=firebase.auth();fbDb=firebase.firestore();
-  /* Keep the session on this device across visits (set once here, not in
-     a click handler, so the Google popup keeps its user gesture). */
+  /* Keep the session on this device across visits. */
   try{await fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
   try{await fbDb.enablePersistence({synchronizeTabs:true})}catch(e){/* private mode etc. */}
   /* The gate decision lives here: the loading screen stays up until
