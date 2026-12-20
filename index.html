@@ -8,7 +8,7 @@
 <title>Rhythm</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#4a729e;--card:rgba(46,34,78,.44);--ink:#fff;--sec:rgba(255,255,255,.82);--ter:rgba(255,255,255,.66);--faint:rgba(255,255,255,.48);--border:rgba(255,255,255,.30);--div:rgba(255,255,255,.17);--track:rgba(255,255,255,.17);--blue:#b9c8ff;--tblue:#b9c8ff;--water:#9fdcff;--green:#8fe3c0;--bright:#4ecfa5;--mint:rgba(24,110,86,.46);--purple:#d8c2ff;--lav:rgba(104,76,168,.48);--actnav:rgba(255,214,228,.28);--pink:#ffb7c9;--coral:#ff9eb5;--pinkt:rgba(150,52,92,.48);--amber:#ffd9a0;--damb:#ffcf9e;--cream:rgba(150,96,40,.46);--wtint:rgba(52,96,150,.46);--shadow:0 18px 44px rgba(9,20,42,.30),inset 0 1px 0 rgba(255,255,255,.20);--shadowh:0 24px 56px rgba(9,20,42,.40),inset 0 1px 0 rgba(255,255,255,.24)}
 body.dark{--bg:#241a3d;--card:rgba(26,18,48,.66);--ink:#fff;--sec:rgba(255,255,255,.78);--ter:rgba(255,255,255,.60);--faint:rgba(255,255,255,.42);--border:rgba(255,255,255,.20);--div:rgba(255,255,255,.12);--track:rgba(255,255,255,.11);--actnav:rgba(255,255,255,.18);--shadow:0 18px 44px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.12);--shadowh:0 24px 56px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.16)}
@@ -882,6 +882,54 @@ body.male:not(.dark) .formerr{color:#14507e}
 body.male.dark .formerr{color:#bfe2ff}
 /* no fade-from-light flash on reload with a saved dark/male theme */
 body:not(.ready) *{transition:none!important}
+
+/* ===== female / default: the original first Rhythm typography =====
+   Instrument Serif (400 + italic) for headings, greetings and serif
+   accents; Instrument Sans for body, UI and numbers. This is the
+   default theme, so the login gate and onboarding wear it too.
+   The male variant keeps its sleek bold Manrope untouched. */
+body:not(.male){
+ font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+ font-weight:400;letter-spacing:0;font-variant-numeric:tabular-nums}
+body:not(.male) button,body:not(.male) input,body:not(.male) select,
+body:not(.male) textarea{font-family:inherit}
+body:not(.male) b,body:not(.male) strong{font-weight:700}
+body:not(.male) .serif,body:not(.male) h1.page,body:not(.male) .hero h1,
+body:not(.male) .ctitle,body:not(.male) .stat .num,
+body:not(.male) .herochip .n,body:not(.male) .statgrid3 b,
+body:not(.male) .empty .serif{
+ font-family:"Instrument Serif",Georgia,"Times New Roman",serif;
+ font-weight:400;letter-spacing:-.01em}
+body:not(.male) .serif em,body:not(.male) h1.page em,
+body:not(.male) .hero h1 em,body:not(.male) .empty .serif em{
+ font-family:"Instrument Serif",Georgia,"Times New Roman",serif;
+ font-style:italic;font-weight:400;letter-spacing:0}
+body:not(.male) .hero h1{font-size:64px;line-height:70px;letter-spacing:-.02em}
+body:not(.male) h1.page{font-size:54px;line-height:58px;letter-spacing:-.015em}
+body:not(.male) .pagesub{font-size:15px;line-height:22px}
+body:not(.male) .ctitle{font-size:20px;line-height:24px}
+body:not(.male) .stat .num{font-size:36px;line-height:38px;letter-spacing:-.01em}
+body:not(.male) .herochip .n{font-size:28px;line-height:1}
+body:not(.male) .statgrid3 b{font-size:25px}
+body:not(.male) .empty .serif{font-size:22px}
+body:not(.male) .eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em}
+body:not(.male) .btn{font-weight:700}
+body:not(.male) .chip,body:not(.male) .seg button,
+body:not(.male) .skyseg button,body:not(.male) .sideitem{font-weight:600}
+body:not(.male) .pill,body:not(.male) .field label{font-weight:700}
+body:not(.male) .formerr{font-weight:600}
+body:not(.male) .sidehello{font-size:26px;line-height:29px}
+body:not(.male) .crafted{
+ font-family:"Instrument Serif",Georgia,"Times New Roman",serif;
+ font-style:italic;font-weight:400;font-size:18px;
+ letter-spacing:.02em;text-transform:none}
+body:not(.male) .crafted .heart{font-style:normal}
+@media(max-width:767px){
+ body:not(.male) .hero h1{font-size:44px;line-height:48px}
+ body:not(.male) h1.page{font-size:40px;line-height:44px}
+ body:not(.male) .ctitle{font-size:19px;line-height:23px}
+ body:not(.male) .stat .num{font-size:32px;line-height:34px}
+}
 </style>
 </head>
 <body>
