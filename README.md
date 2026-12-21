@@ -4,6 +4,7 @@ A calm personal life planner — Today, Calendar, Plans, Health, Money, Family, 
 
 Made for Kee, and open for everyone to use. ♡ specially curated for Kee — on every page.
 
+- Calendar Month / Week / Year views, recurring blocks (daily, weekly, monthly), goal next steps that land on Today, and a Sunday/Monday weekly-review prompt.
 - Clean empty start, no mock data. Enter your name on first open.
 - Currency in rupees (₹). Chennai / IST clock.
 - Past Logs: view and edit any past day's journal, mood, health, money, tasks and notes.

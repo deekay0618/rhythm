@@ -1049,6 +1049,17 @@ body:not(.dark) .gateerr.ok{color:#0f6b4f}
  .todayhead{padding-top:70px}
  .quicklog{grid-template-columns:repeat(4,1fr);gap:8px}
 }
+
+/* ===== Phase 2: year view ===== */
+.yeargrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.yearmonth{text-align:left;background:var(--card);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);padding:16px;min-height:150px}
+.yearmonth b{font-size:16px}
+.yeardots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
+.yeardots i{width:7px;height:7px;border-radius:50%;background:var(--track);justify-self:center}
+.yeardots i.has{background:var(--pink)}
+.yeardots i.log{background:var(--bright)}
+.yeardots i.today{outline:2px solid var(--ink);outline-offset:1px}
+@media(max-width:767px){.yeargrid{grid-template-columns:repeat(2,1fr);gap:10px}.yearmonth{padding:13px;min-height:132px}}
 </style>
 </head>
 <body>
@@ -1769,7 +1780,7 @@ function heroHTML(){
  +'<span class="pill tnum"><span id="liveClock">'+tstr(now.getHours()*60+now.getMinutes())+":"+String(now.getSeconds()).padStart(2,"0")+"</span> IST</span></div>"
  +"<h1>"+greeting()+" "+esc(S.name)+".</h1>"
  +'<p class="sub">'+summary+"</p>"
- +(pct===null?"":'<div class="dayprogress"><b>Today so far</b><div class="bar"><i style="width:'+pct+'%;background:var(--bright)"></i></div><b class="tnum">'+pct+'%</b></div>')
+ +(pct===null?"":'<div class="dayprogress">'+ring(pct/100,"var(--bright)",44)+'<b>Today so far</b><div class="bar"><i style="width:'+pct+'%;background:var(--bright)"></i></div><b class="tnum">'+pct+'%</b></div>')
  +"</section>"+nextUpHTML();
 }
 /* ---------- Today ---------- */
@@ -1882,7 +1893,9 @@ function weekFocusHTML(){
 }
 function viewToday(){
  const attention=attentionHTML();
- return heroHTML()+quickLogHTML()
+ const dow=istNow().getDay();
+ const reviewPrompt=(dow===0||dow===1)?'<section class="card" style="margin-top:20px"><div class="spread" style="flex-wrap:wrap"><div><div class="ctitle">Weekly review</div><div class="small muted">Five quiet minutes: wins, lessons, carry forward.</div></div><button class="btn soft" data-act="navReview">Open review</button></div></section>':"";
+ return heroHTML()+quickLogHTML()+reviewPrompt
  +'<div class="grid" style="grid-template-columns:1.5fr 1fr;margin-top:20px" id="todayRow">'+tasksHTML()+focusHTML()+"</div>"
  +'<div style="margin-top:20px">'+timelineHTML()+"</div>"
  +(attention?'<div class="grid g3" style="margin-top:20px">'+attention+habitsMoodHTML()+"</div>"
@@ -1922,6 +1935,15 @@ function viewCalendar(){
  const monthEvs=S.events.filter(e=>e.date.startsWith(calCursor));
  const load=CATNAMES.map(c=>({c,n:monthEvs.filter(e=>e.category===c).length})).filter(x=>x.n);
  const maxLoad=Math.max(...load.map(x=>x.n),1);
+ let yearHTML="";
+ if(calMode==="year"){
+  yearHTML='<div class="yeargrid">'+Array.from({length:12},(_,mi)=>{
+   const dim=new Date(y,mi+1,0).getDate();
+   const dots=Array.from({length:dim},(_,di)=>{const k=dkey(new Date(y,mi,di+1));
+    return '<i class="'+(evFor(k).length?"has":dayHasLogs(k)?"log":"")+(k===dkey()?" today":"")+'"></i>'}).join("");
+   const n=S.events.filter(e=>e.date.startsWith(y+"-"+String(mi+1).padStart(2,"0"))).length;
+   return '<button class="yearmonth" data-act="calMonth" data-id="'+y+"-"+String(mi+1).padStart(2,"0")+'"><span class="spread"><b>'+MONTHS[mi]+'</b><span class="small muted">'+(n?n+" event"+(n>1?"s":""):"")+'</span></span><span class="yeardots">'+dots+"</span></button>"}).join("")+"</div>";
+ }
  let weekHTML="";
  if(calMode==="week"){
   const base=parseKey(calSel),mon=new Date(base);mon.setDate(base.getDate()-((base.getDay()+6)%7));
@@ -1930,13 +1952,13 @@ function viewCalendar(){
    +(evs.length?evs.map(e=>'<button style="text-align:left;border-radius:11px;padding:9px 11px;color:#fff;background:'+(e.color||CATS[e.category]||"#3451E8")+'" data-act="openEvent" data-id="'+e.id+'"><b style="display:block;font-size:12.5px">'+esc(e.title)+'</b><span class="small tnum" style="opacity:.9">'+e.start+"–"+e.end+"</span></button>").join(""):'<span class="small muted">Free</span>')
    +'</div><button class="chip" style="margin-top:10px" data-act="addEventOn" data-id="'+k+'">+ Add</button></div>'}).join("")+"</div>";
  }
- return pageHead("Calendar","<em>"+MONTHS[m-1]+"</em>, at a glance","Your month in one calm view. Tap a day to see its agenda, drag blocks on Today to move them.")
+ return pageHead("Calendar",calMode==="year"?"<em>"+y+"</em>, at a glance":"<em>"+MONTHS[m-1]+"</em>, at a glance",calMode==="year"?"Your year in one calm view. Pink dots are planned days, green dots are logged days. Tap a month to open it.":"Your month in one calm view. Tap a day to see its agenda, drag blocks on Today to move them.")
  +'<div class="row" style="flex-wrap:wrap;margin-bottom:16px"><span class="chip">'+monthEvs.length+' events this month</span><span class="chip">'+todayEvents().length+' today</span><span style="flex:1"></span>'
  +'<button class="chip" data-act="calNav" data-id="-1">‹ Prev</button><button class="chip" data-act="calToday">Today</button><button class="chip" data-act="calNav" data-id="1">Next ›</button>'
- +'<span class="seg"><button data-act="calMode" data-id="month" class="'+(calMode==="month"?"on":"")+'">Month</button><button data-act="calMode" data-id="week" class="'+(calMode==="week"?"on":"")+'">Week</button></span>'
+ +'<span class="seg"><button data-act="calMode" data-id="month" class="'+(calMode==="month"?"on":"")+'">Month</button><button data-act="calMode" data-id="week" class="'+(calMode==="week"?"on":"")+'">Week</button><button data-act="calMode" data-id="year" class="'+(calMode==="year"?"on":"")+'">Year</button></span>'
  +'<button class="btn" data-act="addEventOn" data-id="'+calSel+'">+ Event</button></div>'
  +'<div class="row" style="flex-wrap:wrap;margin-bottom:18px">'+["All",...CATNAMES].map(c=>'<button class="chip '+(calFilter===c?"on":"")+'" data-act="calFilter" data-id="'+c+'">'+(c!=="All"?'<span class="dot" style="background:'+CATS[c]+'"></span>':"")+c+"</button>").join("")+"</div>"
- +(calMode==="month"?'<section class="card" style="padding:18px"><div class="calgrid" style="margin-bottom:8px">'+["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>'<span class="eyebrow muted" style="text-align:center">'+d+"</span>").join("")+'</div><div class="calgrid">'+cells+"</div></section>":weekHTML)
+ +(calMode==="year"?yearHTML:calMode==="month"?'<section class="card" style="padding:18px"><div class="calgrid" style="margin-bottom:8px">'+["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>'<span class="eyebrow muted" style="text-align:center">'+d+"</span>").join("")+'</div><div class="calgrid">'+cells+"</div></section>":weekHTML)
  +'<div class="grid" style="grid-template-columns:1.5fr 1fr;margin-top:20px" id="calRow"><section class="card"><div class="spread"><div><div class="ctitle">'+fmtDate(calSel)+(calSel===dkey()?" · today":"")+'</div><div class="small muted">'+(selEvs.length?selEvs.length+" event"+(selEvs.length>1?"s":"")+" planned":"A free day")+'</div></div><button class="btn soft" data-act="addEventOn" data-id="'+calSel+'">+ Add event</button></div>'
  +(selEvs.length?selEvs.map(e=>'<button class="nextcard" style="--c:'+(e.color||CATS[e.category]||"#3451E8")+';margin-top:12px" data-act="openEvent" data-id="'+e.id+'"><span style="flex:1"><b style="display:block">'+esc(e.title)+'</b><span class="small muted">'+e.start+"–"+e.end+(e.where?" · "+esc(e.where):"")+" · "+esc(e.category)+'</span></span><span class="pill">'+dur(mins(e.end)-mins(e.start))+"</span></button>").join("")
   :emptyState("A calm, free day","Nothing planned here yet. Enjoy it, or add something gentle.","Add an event","addEvent"))
@@ -1970,7 +1992,7 @@ function viewPlans(){
   const overall=S.goals.length?Math.round(S.goals.reduce((a,g)=>a+(g.target?clamp(g.current/g.target,0,1):0),0)/S.goals.length*100):0;
   body='<div class="grid" style="grid-template-columns:1.5fr 1fr" id="planRow"><section class="card" style="padding:16px"><div class="spread" style="padding:6px 8px 12px"><div><div class="ctitle">The climb</div><div class="small muted">Flags rise as your goals progress</div></div><span class="pill">'+overall+"% overall</span></div>"+mountainSVG()+"</section>"
   +'<div style="display:flex;flex-direction:column;gap:16px"><div class="spread"><span class="ctitle">Your goals</span><button class="btn" data-act="addGoal">+ Goal</button></div>'
-  +(S.goals.length?S.goals.map(g=>{const p=g.target?clamp(g.current/g.target*100,0,100):0;return '<section class="card" style="padding:18px 20px"><div class="spread"><b>'+esc(g.title)+'</b><span class="row"><span class="pill">'+Math.round(p)+'%</span><button class="iconbtn" data-act="editGoal" data-id="'+g.id+'">'+icon("edit")+'</button><button class="iconbtn" data-act="delGoal" data-id="'+g.id+'">'+icon("trash")+'</button></span></div><div class="small muted" style="margin:4px 0 10px">'+g.current+" / "+g.target+" "+esc(g.unit||"")+(g.date?" · by "+fmtDate(g.date):"")+(g.nextStep?" · Next: "+esc(g.nextStep):"")+'</div><div class="bar" style="height:8px"><i style="width:'+p+'%;background:var(--purple)"></i></div><div class="row" style="margin-top:12px"><button class="chip" data-act="goalStep" data-id="'+g.id+'" data-n="-1">−1</button><button class="chip" data-act="goalStep" data-id="'+g.id+'" data-n="1">+1 progress</button></div></section>'}).join("")
+  +(S.goals.length?S.goals.map(g=>{const p=g.target?clamp(g.current/g.target*100,0,100):0;return '<section class="card" style="padding:18px 20px"><div class="spread"><b>'+esc(g.title)+'</b><span class="row"><span class="pill">'+Math.round(p)+'%</span><button class="iconbtn" data-act="editGoal" data-id="'+g.id+'">'+icon("edit")+'</button><button class="iconbtn" data-act="delGoal" data-id="'+g.id+'">'+icon("trash")+'</button></span></div><div class="small muted" style="margin:4px 0 10px">'+g.current+" / "+g.target+" "+esc(g.unit||"")+(g.date?" · by "+fmtDate(g.date):"")+'</div>'+(g.nextStep?'<button class="chip" style="margin-bottom:12px" data-act="goalNext" data-id="'+g.id+'">Next step: '+esc(g.nextStep)+' → add to today</button>':'<button class="chip" style="margin-bottom:12px" data-act="goalNext" data-id="'+g.id+'">+ Add a next step</button>')+'<div class="bar" style="height:8px"><i style="width:'+p+'%;background:var(--purple)"></i></div><div class="row" style="margin-top:12px"><button class="chip" data-act="goalStep" data-id="'+g.id+'" data-n="-1">−1</button><button class="chip" data-act="goalStep" data-id="'+g.id+'" data-n="1">+1 progress</button></div></section>'}).join("")
    :'<section class="card">'+emptyState("No goals yet","Name one thing worth climbing toward.","Add your first goal","addGoal")+"</section>")
   +"</div></div>";
  } else if(planTab==="trips"){
@@ -2450,11 +2472,22 @@ function eventForm(existing,date){
   {name:"start",label:"Starts",type:"time",value:e.start,half:1},
   {name:"end",label:"Ends",type:"time",value:e.end,half:1},
   {name:"where",label:"Where",value:e.where,ph:"Place or link"},
+  ...(existing?[]:[{name:"repeat",label:"Repeats",type:"select",options:["Does not repeat","Daily","Weekly","Monthly"],value:"Does not repeat"}]),
   {name:"color",label:"Colour",type:"color",value:e.color||CATS[e.category]},
   {name:"notes",label:"Notes",type:"textarea",value:e.notes,rows:2}
  ],onSubmit:d=>{if(!d.title.trim())return;if(mins(d.end)<=mins(d.start))d.end=tstr(mins(d.start)+60);
-  if(existing)Object.assign(existing,d);else S.events.push(Object.assign({id:uid(),checklist:[]},d));
-  persist();renderAll();toast(existing?"Block updated":"Block added",d.title+" · "+fmtDate(d.date)+" "+d.start,"calendar","var(--actnav)","var(--blue)")}});
+  if(existing)Object.assign(existing,d);
+  else{const repeat=d.repeat||"Does not repeat";delete d.repeat;
+   const counts={"Does not repeat":1,"Daily":14,"Weekly":12,"Monthly":12};
+   const n=counts[repeat]||1,seriesId=n>1?uid():"";
+   for(let i=0;i<n;i++){const base=parseKey(d.date);let when;
+    if(repeat==="Daily")when=addDays(d.date,i);
+    else if(repeat==="Weekly")when=addDays(d.date,i*7);
+    else if(repeat==="Monthly"){const dt=new Date(base.getFullYear(),base.getMonth()+i,base.getDate());when=dkey(dt)}
+    else when=d.date;
+    S.events.push(Object.assign({id:uid(),checklist:[],seriesId,repeat},d,{date:when}))}
+   d.repeat=repeat}
+  persist();renderAll();toast(existing?"Block updated":"Block added",d.title+" · "+fmtDate(d.date)+" "+d.start+(d.repeat&&d.repeat!=="Does not repeat"?" · repeats "+d.repeat.toLowerCase():""),"calendar","var(--actnav)","var(--blue)")}});
 }
 function openDrawer(id){
  const e=S.events.find(x=>x.id===id);if(!e)return;
@@ -2467,7 +2500,7 @@ function openDrawer(id){
  +'<div class="eyebrow muted" style="margin:6px 0 10px">Checklist</div>'
  +(e.checklist||[]).map(c=>'<div class="row" style="padding:6px 0"><button class="check '+(c.done?"done":"")+'" data-act="toggleEvCheck" data-id="'+e.id+'" data-sub="'+c.id+'">'+(c.done?"✓":"")+'</button><span class="'+(c.done?"strike":"")+'" style="flex:1">'+esc(c.title)+'</span><button class="iconbtn" data-act="delEvCheck" data-id="'+e.id+'" data-sub="'+c.id+'">'+icon("trash")+"</button></div>").join("")
  +'<form class="row" id="evCheckForm" style="margin-top:10px"><input class="inp" placeholder="Add a step…" style="padding:9px 13px"><button class="btn soft" type="submit">Add</button></form>'
- +'<div class="spread" style="margin-top:26px"><button class="btn danger" data-act="delEvent" data-id="'+e.id+'">Delete</button><span class="row"><button class="btn ghost" data-act="editEventFull" data-id="'+e.id+'">Edit all</button><button class="btn" id="drawerSave">Save</button></span></div></div>';
+ +'<div class="spread" style="margin-top:26px"><span class="row"><button class="btn danger" data-act="delEvent" data-id="'+e.id+'">Delete</button>'+(e.seriesId?'<button class="btn ghost" data-act="delSeries" data-id="'+e.seriesId+'">Delete series</button>':"")+'</span><span class="row"><button class="btn ghost" data-act="editEventFull" data-id="'+e.id+'">Edit all</button><button class="btn" id="drawerSave">Save</button></span></div></div>';
  $("#drawerWrap").classList.add("open");
  $("#evCheckForm").onsubmit=ev=>{ev.preventDefault();const inp=ev.target.querySelector("input");if(!inp.value.trim())return;e.checklist=e.checklist||[];e.checklist.push({id:uid(),title:inp.value.trim(),done:false});persist();openDrawer(id);renderAll(true)};
  $("#drawerSave").onclick=()=>{const fd=new FormData($("#drawerForm"));e.start=fd.get("start");e.end=fd.get("end");e.date=fd.get("date");e.where=fd.get("where");e.notes=fd.get("notes");if(mins(e.end)<=mins(e.start))e.end=tstr(mins(e.start)+60);persist();closeDrawer();renderAll();toast("Block saved",e.title+" · "+e.start+"–"+e.end,"calendar","var(--actnav)","var(--blue)")};
@@ -2791,7 +2824,7 @@ function closeDay(){
  openModal('<div style="text-align:center;padding:34px 10px"><div class="serif" style="font-size:34px">Winding down…</div><p class="muted">Gathering your day into a postcard.</p></div>');
  setTimeout(()=>{
   const stats=[["Tasks",tasksDone()+"/"+S.tasks.length],["Focus",dur(S.focus.minutes)],["Water",S.health.water+"/8"],["Steps",S.health.steps.toLocaleString("en-IN")],["Habits",S.habits.filter(h=>h.done).length+"/"+S.habits.length],["Mood",S.mood[dkey()]?MOODS[S.mood[dkey()]-1][0]:"—"],["Money left",S.money.dailyLimit?inr(leftToday()):"—"],["Pages",S.library.pagesLog[dkey()]||0],["Notes",S.notes.filter(n=>n.date===dkey()).length]];
-  openModal('<div class="postcard"><div class="spread"><div><div class="eyebrow" style="color:var(--purple)">Rhythm postcard</div><div class="serif" style="font-size:38px;line-height:42px">Good night, <em>'+esc(S.name)+'.</em></div><div class="muted small">'+fmtDate(dkey())+' · Chennai</div></div><span style="width:62px;height:76px;border:2px dashed var(--faint);border-radius:8px;display:grid;place-items:center;font-size:28px;background:var(--lav)">🌙</span></div>'
+  openModal('<div class="postcard"><div class="spread"><div><div class="eyebrow" style="color:var(--purple)">Rhythm postcard</div><div class="serif" style="font-size:38px;line-height:42px">Good night, <em>'+esc(S.name)+'.</em></div><div class="muted small">'+fmtDate(dkey())+'</div></div><span style="width:62px;height:76px;border:2px dashed var(--faint);border-radius:8px;display:grid;place-items:center;font-size:28px;background:var(--lav)">🌙</span></div>'
   +'<div class="statgrid3" style="margin:22px 0">'+stats.map(([l,v])=>"<div><b>"+v+"</b><span class='small muted'>"+l+"</span></div>").join("")+"</div>"
   +'<p class="serif" style="font-size:20px;text-align:center;margin:0 0 20px">“'+(tasksDone()?"You moved things forward today. That is the whole rhythm.":"Rest is part of the rhythm too. Tomorrow is a fresh page.")+'”</p>'
   +'<div style="text-align:center"><button class="btn" style="background:var(--purple);padding:13px 34px" data-act="goodNight">Good night</button></div></div>');
@@ -2837,9 +2870,9 @@ function profileFieldsHTML(id){
  +'<input class="inp" id="'+id+'Full" value="'+esc(pr.fullName||(S.nameSet?S.name:""))+'" placeholder="Your full name" autocomplete="name"></div>'
  +'<div class="field"><label for="'+id+'Display">What should Rhythm call you?</label>'
  +'<input class="inp" id="'+id+'Display" value="'+esc(S.name||"Kee")+'" placeholder="Kee" autocomplete="nickname"></div>'
- +'<div class="field"><label>Sex — sets your design</label><div class="sexrow" id="'+id+'Sex">'
- +sexBtn("female","Female","Pastel glass, blossom & petals")
- +sexBtn("male","Male","Steel navy glass, mountains & stars")
+ +'<div class="field"><label>Design theme</label><div class="sexrow" id="'+id+'Sex">'
+ +sexBtn("female","Blossom","Pastel glass, blossom & petals")
+ +sexBtn("male","Mountain","Steel navy glass, mountains & stars")
  +'</div></div>'
  +'<div class="frow"><div class="field"><label for="'+id+'Weight">Weight (kg)</label>'
  +'<input class="inp" id="'+id+'Weight" type="number" min="20" max="300" step="any" inputmode="decimal" value="'+(pr.weightKg||"")+'" placeholder="e.g. 58"></div>'
@@ -2946,7 +2979,7 @@ function profileModal(){
  +'<div class="eyebrow muted" style="margin:24px 0 10px">Sky</div>'
  +'<p class="small muted" style="margin:0 0 10px">The backdrop follows the time of day, or pick a sky yourself.</p>'
  +'<div class="row" style="flex-wrap:wrap"><span class="skyseg">'+["auto","dawn","day","dusk","night"].map(m=>'<button data-act="sky" data-id="'+m+'" class="'+((S.sky||"auto")===m?"on":"")+'">'+(m==="auto"?"Auto":SKIES[m].label)+"</button>").join("")+"</span>"
- +'<button class="btn ghost" data-act="cycleWeather">'+(S.weather==="clear"?"Clear skies":"Cloudy")+" · tap to switch</button></div>"
+ +"</div>"+'<p class="small muted" style="margin:10px 0 0">No weather shown yet — Rhythm will only show it when it can be real, with your location permission.</p>'
  +'<div class="eyebrow muted" style="margin:24px 0 0">Sync</div>'
  +syncBlock
  +'<div class="eyebrow muted" style="margin:24px 0 10px">Backup</div>'
@@ -3008,6 +3041,7 @@ const ACTIONS={
  openEvent:el=>openDrawer(el.dataset.id),
  editEventFull:el=>{closeDrawer();eventForm(S.events.find(e=>e.id===el.dataset.id))},
  delEvent:el=>{S.events=S.events.filter(e=>e.id!==el.dataset.id);closeDrawer();persist();renderAll();toast("Block deleted","","trash","var(--pinkt)","var(--pink)")},
+ delSeries:el=>{const n=S.events.filter(e=>e.seriesId===el.dataset.id).length;S.events=S.events.filter(e=>e.seriesId!==el.dataset.id);closeDrawer();persist();renderAll();toast("Series deleted",n+" blocks removed","trash","var(--pinkt)","var(--pink)")},
  toggleEvCheck:el=>{const e=S.events.find(x=>x.id===el.dataset.id);const c=(e.checklist||[]).find(x=>x.id===el.dataset.sub);if(c)c.done=!c.done;persist();openDrawer(e.id);renderAll(true)},
  delEvCheck:el=>{const e=S.events.find(x=>x.id===el.dataset.id);e.checklist=(e.checklist||[]).filter(x=>x.id!==el.dataset.sub);persist();openDrawer(e.id);renderAll(true)},
  delNote:el=>{S.notes=S.notes.filter(n=>n.id!==el.dataset.id);persist();renderAll()},
@@ -3032,7 +3066,9 @@ setTimeout(()=>document.body.classList.add("ready"),900);persist();renderAll()},
  delHabit:el=>{S.habits=S.habits.filter(x=>x.id!==el.dataset.id);persist();renderAll()},
  setMood:el=>{setMoodFor(dkey(),+el.dataset.id);persist();renderAll();toast("Mood noted",MOODS[+el.dataset.id-1][0]+" — thanks for checking in","health","var(--pinkt)","var(--pink)")},
  calDay:el=>{calSel=el.dataset.id;calCursor=calSel.slice(0,7);renderAll(true)},
- calNav:el=>{const[y,m]=calCursor.split("-").map(Number);const d=new Date(y,m-1+(+el.dataset.id),1);calCursor=dkey(d).slice(0,7);renderAll(true)},
+ calNav:el=>{const[y,m]=calCursor.split("-").map(Number);const d=calMode==="year"?new Date(y+(+el.dataset.id),m-1,1):new Date(y,m-1+(+el.dataset.id),1);calCursor=dkey(d).slice(0,7);renderAll(true)},
+ calMonth:el=>{calCursor=el.dataset.id;calMode="month";renderAll(true)},
+ navReview:()=>{planTab="review";nav("plans")},
  calToday:()=>{calSel=dkey();calCursor=dkey().slice(0,7);renderAll(true)},
  calMode:el=>{calMode=el.dataset.id;renderAll(true)},
  calFilter:el=>{calFilter=el.dataset.id;renderAll(true)},
@@ -3045,6 +3081,11 @@ setTimeout(()=>document.body.classList.add("ready"),900);persist();renderAll()},
    onSubmit:d=>{Object.assign(g,{title:d.title,target:+d.target||1,unit:d.unit,current:+d.current||0,date:d.date,nextStep:d.nextStep});persist();renderAll()}})},
  delGoal:el=>{S.goals=S.goals.filter(x=>x.id!==el.dataset.id);persist();renderAll()},
  goalStep:el=>{const g=S.goals.find(x=>x.id===el.dataset.id);if(g)g.current=clamp(g.current+(+el.dataset.n),0,g.target);persist();renderAll()},
+ goalNext:el=>{const g=S.goals.find(x=>x.id===el.dataset.id);if(!g)return;
+  if(g.nextStep){S.tasks.push({id:uid(),title:g.nextStep,tag:"Life",estimate:"",starred:S.tasks.filter(t=>t.starred).length<3,done:false,subtasks:[],note:"Next step toward: "+g.title,due:"",date:dkey()});
+   persist();nav("today");toast("Added to today",g.nextStep,"check","var(--mint)","var(--green)")}
+  else formModal({eyebrow:"Plans",title:"Next step for "+g.title,fields:[{name:"nextStep",label:"Next small step",ph:"The very next action"}],
+   onSubmit:d=>{g.nextStep=d.nextStep;persist();renderAll()}})},
  addTrip:()=>FORMS.addTrip(),
  editTrip:el=>tripForm(S.trips.find(x=>x.id===el.dataset.id)),
  delTrip:el=>{S.trips=S.trips.filter(x=>x.id!==el.dataset.id);persist();renderAll()},
