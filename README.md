@@ -2,6 +2,8 @@
 
 A calm personal life planner — Today, Calendar, Plans, Health, Money, Family, Library and Journal in one screen.
 
+Made for Kee, and open for everyone to use. ♡ specially curated for Kee — on every page.
+
 - Clean empty start, no mock data. Enter your name on first open.
 - Currency in rupees (₹). Chennai / IST clock.
 - Past Logs: view and edit any past day's journal, mood, health, money, tasks and notes.
