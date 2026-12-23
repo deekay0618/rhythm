@@ -1674,13 +1674,14 @@ function confirmModal(title,body,confirmLabel,onYes,danger){
 /* ---------- navigation shell ---------- */
 const SECTIONS=[["today","Today","today"],["calendar","Calendar","calendar"],["plans","Plans","plans"],["health","Health","health"],["money","Money","money"],["family","Family","family"],["library","Library","library"],["journal","Journal","journal"]];
 let route="today";
+let homeDate=null; /* homepage date filter; null = today */
+function setHomeDate(k){homeDate=!k||k>=dkey()?null:k;histDate=homeDate||dkey()}
 function renderRail(){
  const pct=S.tasks.length?Math.round(tasksDone()/S.tasks.length*100):0;
  const circ=2*Math.PI*15;
  $("#rail").innerHTML='<button class="plus" data-act="quickAdd" aria-label="Quick add">+<span class="tip" style="display:none"></span></button>'
  +'<button class="railbtn" data-act="command" aria-label="Search">'+icon("search")+'<span class="tip">Search and commands (⌘K)</span></button><div class="raildiv"></div>'
  +SECTIONS.map(([id,label,ic])=>'<button class="railbtn '+(route===id?"on":"")+'" data-act="nav" data-id="'+id+'" aria-label="'+label+'">'+icon(ic)+'<span class="tip">'+label+"</span></button>").join("")
- +'<div class="raildiv"></div><button class="railbtn '+(route==="history"?"on":"")+'" data-act="history" aria-label="Past logs">'+icon("clock")+'<span class="tip">Past logs</span></button>'
  +'<div class="railsp"></div>'
  +'<button class="railbtn" data-act="profile" aria-label="Profile">'+icon("user")+'<span class="tip">'+esc(S.name)+" · profile</span></button>"
  +'<button class="railbtn" data-act="theme" aria-label="'+(S.theme==="dark"?"Switch to light mode":"Switch to dark mode")+'">'+icon(S.theme==="dark"?"sun":"moon")+'<span class="tip">'+(S.theme==="dark"?"Light mode":"Dark mode")+"</span></button>"
@@ -1691,7 +1692,6 @@ function renderRail(){
  +'<button class="iconbtn" data-act="closeMenu" aria-label="Close menu">'+icon("x")+"</button></div>"
  +'<button class="btn sideadd" data-act="quickAdd">+ Quick add</button>'
  +'<div class="sidelist">'+sideItems
- +'<button class="sideitem '+(route==="history"?"on":"")+'" data-act="history">'+icon("clock")+'<span>Past Logs</span>'+(route==="history"?'<span class="sidedot"></span>':"")+"</button>"
  +'<button class="sideitem" data-act="profile">'+icon("user")+'<span>Profile</span></button></div>'
  +'<div class="sidefoot"><button class="sideitem" data-act="command">'+icon("search")+'<span>Search</span></button>'
  +'<button class="sideitem" data-act="theme">'+icon(S.theme==="dark"?"sun":"moon")+'<span>'+(S.theme==="dark"?"Light mode":"Dark mode")+"</span></button>"
@@ -1703,7 +1703,7 @@ function renderRail(){
  +'<button class="'+(route==="plans"?"on":"")+'" data-act="nav" data-id="plans" aria-label="Plans">'+icon("plans")+"Plans</button>"
  +'<button data-act="openMenu" aria-label="More sections">'+icon("spark")+"More</button>";
  const cur=SECTIONS.find(x=>x[0]===route);
- $("#menuLabel").textContent=route==="history"?"Past Logs":(cur?cur[1]:"Today");
+ $("#menuLabel").textContent=cur?cur[1]:"Today";
 }
 function ring(pct,color,size){size=size||44;const r=(size/2)-4,c=2*Math.PI*r;return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+" "+size+'"><circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="var(--track)" stroke-width="3.5"/><circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c*(1-clamp(pct,0,1)))+'" transform="rotate(-90 '+size/2+" "+size/2+')" style="transition:stroke-dashoffset .8s ease-out"/></svg>'}
 function renderNotes(){
@@ -1974,11 +1974,24 @@ function weekFocusHTML(){
  return '<section class="card" style="margin-top:20px"><div class="spread"><div><div class="ctitle">This week</div><div class="small muted">'+(total?(total/60).toFixed(1)+"h of focus · "+(total/7/60).toFixed(1)+"h a day":"No focus sessions yet this week — start one above")+'</div></div></div>'
  +'<div class="vbars" style="height:120px;margin-top:18px">'+days.map(d=>'<div class="col"><span class="tnum" style="color:var(--ink);font-weight:700">'+(d.min?dur(d.min):"")+'</span><i style="height:'+Math.max(d.min/max*78,4)+"%;background:"+(d.isToday?"var(--blue)":"color-mix(in srgb,var(--blue) 38%,var(--track))")+'"></i><span style="'+(d.isToday?"color:var(--blue);font-weight:800":"")+'">'+d.label+"</span></div>").join("")+"</div></section>";
 }
+function homeDateBar(){
+ const today=dkey(),k=homeDate||today,yest=addDays(today,-1);
+ return '<section class="card" style="padding:14px 18px;margin-bottom:20px" aria-label="Choose a day">'
+ +'<div class="row" style="flex-wrap:wrap"><span class="eyebrow muted">Day</span>'
+ +'<button class="chip '+(!homeDate?"on":"")+'" data-act="homeDay" data-id="'+today+'">Today</button>'
+ +'<button class="chip '+(homeDate===yest?"on":"")+'" data-act="homeDay" data-id="'+yest+'">Yesterday</button>'
+ +'<button class="chip" data-act="homePrev" aria-label="Previous day">‹</button>'
+ +'<input class="inp" id="homeDateInput" type="date" value="'+k+'" max="'+today+'" style="width:auto" aria-label="Pick a date">'
+ +'<button class="chip" data-act="homeNext" '+(homeDate?"":'disabled style="opacity:.4"')+' aria-label="Next day">›</button>'
+ +(homeDate?'<span class="small muted">Showing <b>'+fmtDate(k)+'</b> — fill or edit it right here; everything saves to this date.</span>':"")
+ +"</div></section>";
+}
 function viewToday(){
+ if(homeDate){histDate=homeDate;return homeDateBar()+viewHistory(true)}
  const attention=attentionHTML();
  const dow=istNow().getDay();
  const reviewPrompt=(dow===0||dow===1)?'<section class="card" style="margin-top:20px"><div class="spread" style="flex-wrap:wrap"><div><div class="ctitle">Weekly review</div><div class="small muted">Five quiet minutes: wins, lessons, carry forward.</div></div><button class="btn soft" data-act="navReview">Open review</button></div></section>':"";
- return heroHTML()+quickLogHTML()+reviewPrompt
+ return homeDateBar()+heroHTML()+quickLogHTML()+reviewPrompt
  +'<div class="grid" style="grid-template-columns:1.5fr 1fr;margin-top:20px" id="todayRow">'+tasksHTML()+focusHTML()+"</div>"
  +'<div style="margin-top:20px">'+timelineHTML()+"</div>"
  +(attention?'<div class="grid g3" style="margin-top:20px">'+attention+habitsMoodHTML()+"</div>"
@@ -2426,7 +2439,7 @@ function viewJournal(){
  +'<style>@media(max-width:1023px){#jRow,#jRow2{grid-template-columns:1fr!important}}</style>';
 }
 /* ---------- Past logs: view & edit any day ---------- */
-function viewHistory(){
+function viewHistory(embedded){
  const k=histDate,today=dkey(),isToday=k===today;
  const entries=S.journal.filter(e=>e.date===k);
  const txs=S.money.tx.filter(t=>t.date===k);
@@ -2444,15 +2457,17 @@ function viewHistory(){
  const editBtn=(act,id,label)=>'<button class="iconbtn" data-act="'+act+'" data-id="'+id+'" aria-label="'+(label||"Edit")+'">'+icon("edit")+"</button>";
  const delBtn=(act,id,label)=>'<button class="iconbtn" data-act="'+act+'" data-id="'+id+'" aria-label="'+(label||"Delete")+'">'+icon("trash")+"</button>";
  const none=t=>'<p class="muted small" style="margin:12px 0 2px">'+t+"</p>";
- return pageHead("Past logs","<em>"+fmtDate(k)+"</em>"+(isToday?" · today":""),
-  "Everything logged this day, across Rhythm. Edit or delete anything — changes save"+(syncConfigured()&&fbUser?" and sync to your other devices":"")+" just like today's, and charts update too.")
+ return (embedded?pageHead("Your day","<em>"+fmtDate(k)+"</em>",
+  "Everything logged this day, across Rhythm. Fill or edit anything here — changes save to "+fmtDate(k)+(syncConfigured()&&fbUser?" and sync to your other devices":"")+".")
+  :pageHead("Past logs","<em>"+fmtDate(k)+"</em>"+(isToday?" · today":""),
+  "Everything logged this day, across Rhythm. Edit or delete anything — changes save"+(syncConfigured()&&fbUser?" and sync to your other devices":"")+" just like today's, and charts update too."))
  +'<section class="card" style="padding:18px 20px;margin-bottom:20px">'
- +'<div class="row" style="flex-wrap:wrap"><button class="chip" data-act="histPrev">‹ Previous day</button>'
+ +(embedded?"":'<div class="row" style="flex-wrap:wrap"><button class="chip" data-act="histPrev">‹ Previous day</button>'
  +'<input class="inp" id="histDateInput" type="date" value="'+k+'" max="'+today+'" style="width:auto" aria-label="Pick a date">'
  +'<button class="chip" data-act="histNext" '+(k>=today?'disabled style="opacity:.4"':"")+'>Next day ›</button>'
  +'<button class="chip '+(isToday?"on":"")+'" data-act="histToday">Today</button>'
  +'<button class="chip '+(k===addDays(today,-1)?"on":"")+'" data-act="histDay" data-id="'+addDays(today,-1)+'">Yesterday</button>'
- +'<span style="flex:1"></span><span class="row small muted"><span class="syncdot" data-sync-dot></span><span data-sync-status>'+esc(syncLabel())+"</span></span></div>"
+ +'<span style="flex:1"></span><span class="row small muted"><span class="syncdot" data-sync-dot></span><span data-sync-status>'+esc(syncLabel())+"</span></span></div>")
  +'<div class="histstrip" style="margin-top:14px">'+stripDays.map(d=>'<button class="daychip '+(d===k?"on":"")+'" data-act="histDay" data-id="'+d+'" aria-label="'+fmtDate(d)+'"><span class="small">'+DAYS[parseKey(d).getDay()]+"</span><b>"+parseKey(d).getDate()+'</b><span class="hdot '+(dayHasLogs(d)?"":"none")+'"></span></button>').join("")+"</div>"
  +'<div class="row" style="flex-wrap:wrap">'
  +[["Mood",S.mood[k]?MOODS[S.mood[k]-1][0]:"—"],["Water",waterFor(k)+"/8 glasses"],["Steps",stepsFor(k).toLocaleString("en-IN")],
@@ -2881,7 +2896,7 @@ function commandSearch(){
  const build=()=>{
   const q=inp.value.trim().toLowerCase();cmdItems=[];
   SECTIONS.forEach(([id,label,ic])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Go to",label,ic,run:()=>nav(id)})});
-  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log income / expense","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Past logs — view & edit previous days","clock",()=>ACTIONS.history({dataset:{}})],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
+  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log income / expense","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Yesterday — view & edit on Today","clock",()=>ACTIONS.history({dataset:{}})],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
   acts.forEach(([label,ic,run])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Do",label,ic,run})});
   if(q){
    S.tasks.filter(t=>t.title.toLowerCase().includes(q)).slice(0,4).forEach(t=>cmdItems.push({group:"Tasks",label:t.title,ic:"check",run:()=>nav("today")}));
@@ -3047,11 +3062,11 @@ function profileModal(){
  const syncBlock=syncConfigured()
   ?(fbUser?'<p class="small muted" style="margin:6px 0 12px">Signed in as <b style="color:var(--ink)">'+esc(fbUser.email||fbUser.displayName||"")+'</b>. Your entries sync automatically — sign in on another device and your previous logs are there, ready to view and edit.</p>'
     +'<p class="row small" style="margin:0 0 14px"><span class="syncdot" data-sync-dot></span><b data-sync-status>'+esc(syncLabel())+'</b></p>'
-    +'<div class="row" style="flex-wrap:wrap"><button class="btn soft" data-act="history">View past logs</button><button class="btn ghost" data-act="signOut">Sign out</button></div>'
+    +'<div class="row" style="flex-wrap:wrap"><button class="btn soft" data-act="history">View yesterday on Today</button><button class="btn ghost" data-act="signOut">Sign out</button></div>'
    :'<p class="small muted" style="margin:6px 0 14px">Create an account with a password just for Rhythm, or sign in — your entries follow you to any device, previous logs included, and you can edit past days too. Only you can see your data.</p>'
     +authFormsHTML("auth",{initialMode:"signin"}))
   :'<p class="small muted" style="margin:6px 0 12px">Saved on this device. To sync across devices, add your Firebase web config in the CONFIG block at the top of this file (the setup steps are written there).</p>'
-   +'<button class="btn soft" data-act="history">View past logs</button>';
+   +'<button class="btn soft" data-act="history">View yesterday on Today</button>';
  const age=ageFromDob(S.profile&&S.profile.dob),bmi=bmiInfo();
  openModal('<div class="spread" style="margin-bottom:16px"><div><div class="eyebrow" style="color:var(--purple)">Profile</div><div class="serif" style="font-size:30px">'+esc(S.name)+'\'s Rhythm</div>'
  +(age!==null||bmi?'<div class="small muted" style="margin-top:3px">'+[age!==null?age+" years old":"",bmi?"BMI "+bmi.bmi+" · "+bmi.cat:""].filter(Boolean).join(" · ")+'</div>':"")
@@ -3230,11 +3245,14 @@ setTimeout(()=>document.body.classList.add("ready"),900);persist();renderAll()},
   if(journalMood)setMoodFor(day,journalMood);journalMood=0;persist();renderAll();toast("Entry saved",fmtDate(day)+" · a line a day is enough.","journal","var(--lav)","var(--purple)")},
  expandEntry:el=>{expandedEntry=expandedEntry===el.dataset.id?null:el.dataset.id;renderAll(true)},
  delEntry:el=>{S.journal=S.journal.filter(x=>x.id!==el.dataset.id);persist();renderAll(true)},
- history:el=>{if(el.dataset&&el.dataset.id)histDate=el.dataset.id;closeModal();nav("history")},
- histPrev:()=>{histDate=addDays(histDate,-1);renderAll(true)},
- histNext:()=>{if(histDate<dkey())histDate=addDays(histDate,1);renderAll(true)},
- histToday:()=>{histDate=dkey();renderAll(true)},
- histDay:el=>{histDate=el.dataset.id;renderAll(true)},
+ history:el=>{setHomeDate((el.dataset&&el.dataset.id)||addDays(dkey(),-1));closeModal();nav("today")},
+ homeDay:el=>{setHomeDate(el.dataset.id);renderAll(true)},
+ homePrev:()=>{setHomeDate(addDays(homeDate||dkey(),-1));renderAll(true)},
+ homeNext:()=>{if(homeDate)setHomeDate(addDays(homeDate,1));renderAll(true)},
+ histPrev:()=>{setHomeDate(addDays(histDate,-1));renderAll(true)},
+ histNext:()=>{if(histDate<dkey())setHomeDate(addDays(histDate,1));renderAll(true)},
+ histToday:()=>{setHomeDate(null);renderAll(true)},
+ histDay:el=>{setHomeDate(el.dataset.id);renderAll(true)},
  histMood:el=>{const v=+el.dataset.id;setMoodFor(histDate,S.mood[histDate]===v?0:v);persist();renderAll(true);
   toast("Mood updated",fmtDate(histDate)+(S.mood[histDate]?" · "+MOODS[S.mood[histDate]-1][0]:" · cleared"),"health","var(--pinkt)","var(--pink)")},
  histWater:el=>{setWaterFor(histDate,waterFor(histDate)+(+el.dataset.n));persist();renderAll(true)},
@@ -3288,7 +3306,7 @@ $("#importFile").addEventListener("change",e=>{
  e.target.value="";
 });
 /* ---------- render + bindings ---------- */
-const VIEWS={today:viewToday,calendar:viewCalendar,plans:viewPlans,health:viewHealth,money:viewMoney,family:viewFamily,library:viewLibrary,journal:viewJournal,history:viewHistory};
+const VIEWS={today:viewToday,calendar:viewCalendar,plans:viewPlans,health:viewHealth,money:viewMoney,family:viewFamily,library:viewLibrary,journal:viewJournal,history:()=>{if(!homeDate)setHomeDate(histDate);return viewToday()}};
 function renderAll(keepScroll){
  if(!window.__booted){window.__booted=1;document.body.classList.add("firstpaint");setTimeout(()=>document.body.classList.remove("firstpaint"),800)}
  const y=window.scrollY;
@@ -3349,6 +3367,8 @@ function bindView(){
   jt.oninput=()=>{const words=jt.value.trim()?jt.value.trim().split(/\s+/).length:0;wc.textContent=words+" word"+(words===1?"":"s");save.disabled=!jt.value.trim()}}
  const hd=$("#histDateInput");
  if(hd)hd.onchange=()=>{if(hd.value){histDate=hd.value>dkey()?dkey():hd.value;renderAll(true)}};
+ const hdi=$("#homeDateInput");
+ if(hdi)hdi.onchange=()=>{if(hdi.value){setHomeDate(hdi.value);renderAll(true)}};
  const hpf=$("#histPlanForm");
  if(hpf)hpf.onsubmit=e=>{e.preventDefault();const inp=hpf.querySelector("input");if(!inp.value.trim())return;
   S.weekPlans[histDate]=S.weekPlans[histDate]||[];
