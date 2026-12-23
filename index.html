@@ -1060,6 +1060,106 @@ body:not(.dark) .gateerr.ok{color:#0f6b4f}
 .yeardots i.log{background:var(--bright)}
 .yeardots i.today{outline:2px solid var(--ink);outline-offset:1px}
 @media(max-width:767px){.yeargrid{grid-template-columns:repeat(2,1fr);gap:10px}.yearmonth{padding:13px;min-height:132px}}
+
+/* ===== perf + polish (2026-12-23): still background, cheap glass, ambient drift =====
+   Diagnosis: blur(18px) backdrop-filter on every card/cell + full-screen SVG
+   filter transitions + rise animation replaying on every re-render made
+   scrolling/navigation repaint constantly on mobile. Background scene stays
+   exactly as-is (still); only a few transform/opacity motes move. */
+html{scroll-behavior:auto;-webkit-tap-highlight-color:transparent}
+body{touch-action:manipulation;transition:none}
+/* more opaque cards so they no longer need backdrop blur to read well */
+body:not(.dark):not(.male){--card:rgba(255,252,255,.78)}
+body.dark:not(.male){--card:rgba(30,20,56,.80)}
+body.male:not(.dark){--card:rgba(255,255,255,.80)}
+body.male.dark{--card:rgba(13,28,48,.84)}
+:root{--shadow:0 10px 28px rgba(9,20,42,.22),inset 0 1px 0 rgba(255,255,255,.20);--shadowh:0 14px 36px rgba(9,20,42,.30),inset 0 1px 0 rgba(255,255,255,.24)}
+/* repeated surfaces: no backdrop-filter (the big scroll cost) */
+.card,.stat,.calcell,.habit,.nextcard,.daychip,.glass,.skyseg,.herochip,.yearmonth,.toast,.gatecard,.focuscard{
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.calcell,.habit,.daychip{background:rgba(255,255,255,.16)}
+body:not(.dark) .calcell,body:not(.dark) .habit,body:not(.dark) .daychip{background:rgba(255,255,255,.42)}
+/* keep a light glass only on the few fixed chrome pieces */
+#bottomnav,#rail,#notes,.modal,#drawer,#menuBtn,#sidebar{
+ -webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3)}
+#overlay,#drawerBg,#sideBackdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+.railbtn .tip{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* still background: no filter/background transitions, no drop-shadow glows */
+#bgScene,#bgScene svg,#bgVeil{transition:none!important}
+#bgScene svg path,#bgScene svg circle{filter:none!important;transition:none!important}
+#bgScene{contain:strict}
+/* entrance only on first paint, never on re-render/navigation */
+.card,.stat,.hero{animation:none}
+body.firstpaint .card,body.firstpaint .stat{animation:rise .45s ease-out both}
+.card{transition:none;content-visibility:auto;contain-intrinsic-size:auto 200px}
+/* water droplets: 8 x 44px min-width overflowed the card; shrink to fit, stay tappable */
+.droplets{width:100%;max-width:100%;overflow:hidden}
+.drop{flex:1 1 0;min-width:0;width:auto;max-width:44px}
+.drop svg{max-width:100%}
+/* cute sign-in loader mascot: transform/opacity only */
+#loader .stage{position:relative;width:min(260px,72vw);height:118px;margin:2px auto 4px}
+#loader .trail{position:absolute;left:8%;right:8%;bottom:22px;border-bottom:3px dotted rgba(255,255,255,.55);border-radius:50%}
+#loader .mascot{position:absolute;left:50%;bottom:18px;width:76px;height:76px;margin-left:-38px;padding:0;min-height:0;background:none;cursor:pointer;animation:mascotJourney 2.9s ease-in-out infinite;will-change:transform}
+#loader .mascot svg{width:100%;height:100%;display:block;overflow:visible}
+#loader .shadow{position:absolute;left:50%;bottom:12px;width:54px;height:10px;margin-left:-27px;border-radius:50%;background:rgba(20,24,60,.28);animation:mascotShadow 2.9s ease-in-out infinite}
+#loader .spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffe3ae;opacity:0;animation:sparkPop 2.9s ease-in-out infinite}
+#loader .spark.a{left:22%;bottom:74px}#loader .spark.b{left:74%;bottom:88px;animation-delay:.18s;background:#ffb7c9}#loader .spark.c{left:58%;bottom:60px;animation-delay:.36s;background:#fff}
+#loader .hat-mountain{display:none}body.male #loader .hat-mountain{display:block}body.male #loader .hat-blossom{display:none}
+#loader .mascot.boing svg{animation:mascotBoing .55s ease-in-out}
+@keyframes mascotJourney{0%{transform:translate3d(-86px,0,0) rotate(-6deg)}18%{transform:translate3d(-52px,-30px,0) rotate(5deg)}34%{transform:translate3d(-18px,0,0) scale(1.06,.9)}50%{transform:translate3d(24px,-34px,0) rotate(-5deg)}66%{transform:translate3d(62px,0,0) scale(1.06,.9)}82%{transform:translate3d(18px,-20px,0) rotate(4deg)}100%{transform:translate3d(-86px,0,0) rotate(-6deg)}}
+@keyframes mascotShadow{0%,34%,66%,100%{transform:translateX(-40px) scaleX(1);opacity:.75}18%,50%,82%{transform:translateX(8px) scaleX(.62);opacity:.4}}
+@keyframes sparkPop{0%,55%,100%{opacity:0;transform:translateY(8px) scale(.5)}68%{opacity:1;transform:translateY(-8px) scale(1.15)}82%{opacity:0;transform:translateY(-16px) scale(.7)}}
+@keyframes mascotBoing{0%{transform:scale(1,1)}35%{transform:scale(1.14,.82) rotate(-5deg)}65%{transform:scale(.9,1.16) rotate(6deg)}100%{transform:scale(1,1)}}
+@media(prefers-reduced-motion:reduce){#loader .mascot,#loader .shadow,#loader .spark{animation:none!important}#loader .mascot{transform:none}}
+.bar i{transition:width .35s ease-out}
+.busy i,.vbars i,.jar i{transition:none}
+.seg button,.chip,.moodbtn{transition:background-color .15s,color .15s}
+/* existing hero petals: transform only (was animating margin = layout) */
+.petals i{animation:petaldrift 7s ease-in-out infinite alternate}
+@keyframes petaldrift{from{transform:translate3d(0,0,0) rotate(10deg)}to{transform:translate3d(6px,-14px,0) rotate(38deg)}}
+/* ambient moving graphics: 12 motes, transform/opacity only, GPU-friendly */
+#ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:strict}
+#ambient i{position:absolute;display:block;opacity:0;will-change:transform,opacity;
+ animation:ambientDrift linear infinite}
+body:not(.male) #ambient i{width:13px;height:9px;border-radius:80% 0 80% 0;
+ background:rgba(255,183,201,.75)} /* Blossom: petals */
+body:not(.male) #ambient i:nth-child(3n){background:rgba(255,227,174,.8);width:7px;height:7px;border-radius:50%} /* sparkles */
+body.male #ambient i{width:6px;height:6px;border-radius:50%;
+ background:rgba(220,238,255,.75)} /* Mountain: snow specks */
+body.male #ambient i:nth-child(4n){width:110px;height:22px;border-radius:999px;
+ background:radial-gradient(ellipse at center,rgba(220,238,255,.28),rgba(220,238,255,0) 70%)} /* mist */
+#ambient i:nth-child(1){left:6%;top:88%;animation-duration:26s}
+#ambient i:nth-child(2){left:16%;top:96%;animation-duration:32s;animation-delay:-9s}
+#ambient i:nth-child(3){left:27%;top:82%;animation-duration:24s;animation-delay:-4s}
+#ambient i:nth-child(4){left:38%;top:94%;animation-duration:35s;animation-delay:-16s}
+#ambient i:nth-child(5){left:49%;top:86%;animation-duration:28s;animation-delay:-7s}
+#ambient i:nth-child(6){left:58%;top:97%;animation-duration:31s;animation-delay:-20s}
+#ambient i:nth-child(7){left:67%;top:84%;animation-duration:25s;animation-delay:-12s}
+#ambient i:nth-child(8){left:76%;top:93%;animation-duration:34s;animation-delay:-3s}
+#ambient i:nth-child(9){left:84%;top:87%;animation-duration:27s;animation-delay:-18s}
+#ambient i:nth-child(10){left:91%;top:95%;animation-duration:30s;animation-delay:-6s}
+#ambient i:nth-child(11){left:44%;top:99%;animation-duration:38s;animation-delay:-25s}
+#ambient i:nth-child(12){left:71%;top:79%;animation-duration:23s;animation-delay:-14s}
+@keyframes ambientDrift{
+ 0%{transform:translate3d(0,0,0) rotate(0deg);opacity:0}
+ 12%{opacity:.85}
+ 55%{transform:translate3d(3.5vw,-46vh,0) rotate(160deg);opacity:.7}
+ 88%{opacity:.45}
+ 100%{transform:translate3d(-2vw,-92vh,0) rotate(320deg);opacity:0}}
+body.tabhidden #ambient i,body.tabhidden .petals i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#ambient{display:none}.petals i{animation:none}}
+@media(max-width:767px){#ambient i:nth-child(n+9){display:none}} /* fewer motes on phones */
+
+/* mood labels: tooltip on hover/focus/tap + title/aria for assistive tech */
+.moodbtn{position:relative}
+.moodbtn::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);
+ transform:translate(-50%,4px);background:rgba(20,27,61,.94);color:#fff;font-size:12px;font-weight:650;
+ line-height:1.25;padding:7px 10px;border-radius:10px;white-space:nowrap;pointer-events:none;
+ opacity:0;transition:opacity .15s ease,transform .15s ease;z-index:30;box-shadow:0 10px 24px rgba(9,20,42,.35)}
+.moodbtn:hover::after,.moodbtn:focus-visible::after,.moodbtn:active::after{opacity:1;transform:translate(-50%,0)}
+.moodbtn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.moodwrap{text-align:center}
+.moodwrap .moodlab{display:block;margin-top:5px}
 </style>
 </head>
 <body>
@@ -1093,7 +1193,8 @@ body:not(.dark) .gateerr.ok{color:#0f6b4f}
 <g fill="#ffc9d6" opacity=".92"><circle cx="1495.65" cy="58" r="10.54"/><circle cx="1514.35" cy="58" r="10.54"/><circle cx="1505" cy="48.65" r="10.54"/><circle cx="1505" cy="67.35" r="10.54"/></g><circle cx="1505" cy="58" r="5.78" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1536.45" cy="86" r="13.02"/><circle cx="1559.55" cy="86" r="13.02"/><circle cx="1548" cy="74.45" r="13.02"/><circle cx="1548" cy="97.55" r="13.02"/></g><circle cx="1548" cy="86" r="7.140000000000001" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1579.75" cy="52" r="9.3"/><circle cx="1596.25" cy="52" r="9.3"/><circle cx="1588" cy="43.75" r="9.3"/><circle cx="1588" cy="60.25" r="9.3"/></g><circle cx="1588" cy="52" r="5.1000000000000005" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1460.85" cy="96" r="8.06"/><circle cx="1475.15" cy="96" r="8.06"/><circle cx="1468" cy="88.85" r="8.06"/><circle cx="1468" cy="103.15" r="8.06"/></g><circle cx="1468" cy="96" r="4.42" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1514.3" cy="122" r="8.68"/><circle cx="1529.7" cy="122" r="8.68"/><circle cx="1522" cy="114.3" r="8.68"/><circle cx="1522" cy="129.7" r="8.68"/></g><circle cx="1522" cy="122" r="4.760000000000001" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1565.4" cy="112" r="7.4399999999999995"/><circle cx="1578.6" cy="112" r="7.4399999999999995"/><circle cx="1572" cy="105.4" r="7.4399999999999995"/><circle cx="1572" cy="118.6" r="7.4399999999999995"/></g><circle cx="1572" cy="112" r="4.08" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1432.5" cy="60" r="6.2"/><circle cx="1443.5" cy="60" r="6.2"/><circle cx="1438" cy="54.5" r="6.2"/><circle cx="1438" cy="65.5" r="6.2"/></g><circle cx="1438" cy="60" r="3.4000000000000004" fill="#ffe9b8"/>
 <rect width="1600" height="900" fill="#ffb7c9" opacity=".06"/>
 </svg><div id="bgVeil"></div></div>
-<div id="loader"><div style="text-align:center"><div class="serif" style="font-size:34px;margin-bottom:16px">Rhythm</div><div class="dots" style="justify-content:center"><i></i><i></i><i></i></div><div id="loaderSub" class="muted small" style="margin-top:16px"></div></div></div>
+<div id="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div id="loader" role="status" aria-label="Rhythm is checking your sign-in"><div style="text-align:center"><div class="serif" style="font-size:34px;margin-bottom:2px">Rhythm</div><div class="stage" aria-hidden="true"><span class="trail"></span><span class="shadow"></span><span class="spark a"></span><span class="spark b"></span><span class="spark c"></span><button type="button" class="mascot" id="loaderMascot" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 80 80"><ellipse cx="40" cy="48" rx="25" ry="23" fill="#fff4f7"/><ellipse cx="40" cy="52" rx="25" ry="19" fill="#ffd9e4"/><circle cx="31" cy="46" r="3.2" fill="#3a2b4d"/><circle cx="49" cy="46" r="3.2" fill="#3a2b4d"/><circle cx="32.2" cy="44.8" r="1.1" fill="#fff"/><circle cx="50.2" cy="44.8" r="1.1" fill="#fff"/><path d="M35 54q5 5 10 0" stroke="#3a2b4d" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="24" cy="53" r="4.5" fill="#ffb7c9" opacity=".85"/><circle cx="56" cy="53" r="4.5" fill="#ffb7c9" opacity=".85"/><path d="M16 50q-8-3-10-11" stroke="#fff4f7" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M64 50q8-6 7-14" stroke="#fff4f7" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="29" cy="72" rx="8" ry="4" fill="#8a6bc9"/><ellipse cx="52" cy="72" rx="8" ry="4" fill="#8a6bc9"/><g class="hat-blossom"><g fill="#ffb7c9"><ellipse cx="40" cy="20" rx="7" ry="10"/><ellipse cx="51" cy="27" rx="10" ry="7"/><ellipse cx="29" cy="27" rx="10" ry="7"/></g><circle cx="40" cy="27" r="5" fill="#ffe3ae"/></g><g class="hat-mountain"><path d="M18 32 34 10l8 12 5-7 15 17Z" fill="#2b7cd3"/><path d="M34 10l4 6-4 2.4L30.4 16Z" fill="#eaf4ff"/><circle cx="60" cy="12" r="4" fill="#ffd9a0"/></g></svg></button></div><div class="dots" style="justify-content:center"><i></i><i></i><i></i></div><div id="loaderSub" class="muted small" style="margin-top:14px"></div><div class="muted small" style="margin-top:5px;opacity:.75">tap the little one while you wait</div></div></div>
 <div id="loginGate" hidden></div>
 <nav id="rail" aria-label="Rhythm sections"></nav>
 <div id="mainwrap"><main id="main"></main></div>
@@ -1592,13 +1693,14 @@ function confirmModal(title,body,confirmLabel,onYes,danger){
 /* ---------- navigation shell ---------- */
 const SECTIONS=[["today","Today","today"],["calendar","Calendar","calendar"],["plans","Plans","plans"],["health","Health","health"],["money","Money","money"],["family","Family","family"],["library","Library","library"],["journal","Journal","journal"]];
 let route="today";
+let homeDate=null; /* homepage date filter; null = today */
+function setHomeDate(k){homeDate=!k||k>=dkey()?null:k;histDate=homeDate||dkey()}
 function renderRail(){
  const pct=S.tasks.length?Math.round(tasksDone()/S.tasks.length*100):0;
  const circ=2*Math.PI*15;
  $("#rail").innerHTML='<button class="plus" data-act="quickAdd" aria-label="Quick add">+<span class="tip" style="display:none"></span></button>'
  +'<button class="railbtn" data-act="command" aria-label="Search">'+icon("search")+'<span class="tip">Search and commands (⌘K)</span></button><div class="raildiv"></div>'
  +SECTIONS.map(([id,label,ic])=>'<button class="railbtn '+(route===id?"on":"")+'" data-act="nav" data-id="'+id+'" aria-label="'+label+'">'+icon(ic)+'<span class="tip">'+label+"</span></button>").join("")
- +'<div class="raildiv"></div><button class="railbtn '+(route==="history"?"on":"")+'" data-act="history" aria-label="Past logs">'+icon("clock")+'<span class="tip">Past logs</span></button>'
  +'<div class="railsp"></div>'
  +'<button class="railbtn" data-act="profile" aria-label="Profile">'+icon("user")+'<span class="tip">'+esc(S.name)+" · profile</span></button>"
  +'<button class="railbtn" data-act="theme" aria-label="'+(S.theme==="dark"?"Switch to light mode":"Switch to dark mode")+'">'+icon(S.theme==="dark"?"sun":"moon")+'<span class="tip">'+(S.theme==="dark"?"Light mode":"Dark mode")+"</span></button>"
@@ -1609,7 +1711,6 @@ function renderRail(){
  +'<button class="iconbtn" data-act="closeMenu" aria-label="Close menu">'+icon("x")+"</button></div>"
  +'<button class="btn sideadd" data-act="quickAdd">+ Quick add</button>'
  +'<div class="sidelist">'+sideItems
- +'<button class="sideitem '+(route==="history"?"on":"")+'" data-act="history">'+icon("clock")+'<span>Past Logs</span>'+(route==="history"?'<span class="sidedot"></span>':"")+"</button>"
  +'<button class="sideitem" data-act="profile">'+icon("user")+'<span>Profile</span></button></div>'
  +'<div class="sidefoot"><button class="sideitem" data-act="command">'+icon("search")+'<span>Search</span></button>'
  +'<button class="sideitem" data-act="theme">'+icon(S.theme==="dark"?"sun":"moon")+'<span>'+(S.theme==="dark"?"Light mode":"Dark mode")+"</span></button>"
@@ -1621,7 +1722,7 @@ function renderRail(){
  +'<button class="'+(route==="plans"?"on":"")+'" data-act="nav" data-id="plans" aria-label="Plans">'+icon("plans")+"Plans</button>"
  +'<button data-act="openMenu" aria-label="More sections">'+icon("spark")+"More</button>";
  const cur=SECTIONS.find(x=>x[0]===route);
- $("#menuLabel").textContent=route==="history"?"Past Logs":(cur?cur[1]:"Today");
+ $("#menuLabel").textContent=cur?cur[1]:"Today";
 }
 function ring(pct,color,size){size=size||44;const r=(size/2)-4,c=2*Math.PI*r;return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+" "+size+'"><circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="var(--track)" stroke-width="3.5"/><circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c*(1-clamp(pct,0,1)))+'" transform="rotate(-90 '+size/2+" "+size/2+')" style="transition:stroke-dashoffset .8s ease-out"/></svg>'}
 function renderNotes(){
@@ -1870,6 +1971,7 @@ function attentionHTML(){
  +"</section>";
 }
 const MOODS=[["Rough","😖","#FFE8EE"],["Low","🙁","#FFF3D1"],["Okay","😐","#E3F1FF"],["Good","🙂","#E0F6EC"],["Great","😄","#EFEAFF"]];
+const MOOD_TIPS=["Rough — a tough, strained day","Low — feeling down","Okay — so-so, getting by","Good — feeling good","Great — feeling great"];
 const MOOD_ADVICE=["Be gentle with yourself today. One small kind thing counts.","A slow start is still a start. Pick the easiest win first.","Steady is fine. Keep the rhythm light.","Good energy — spend a little of it on what matters.","Lovely. Note what made today work, for tomorrow."];
 function habitsMoodHTML(){
  const mood=S.mood[dkey()]||0;
@@ -1878,7 +1980,7 @@ function habitsMoodHTML(){
  +(S.habits.length?'<div class="habitgrid" style="margin-top:16px">'+S.habits.map(h=>'<div style="position:relative"><button class="habit '+(h.done?"done":"")+'" data-act="toggleHabit" data-id="'+h.id+'"><b style="font-size:14px">'+esc(h.label)+'</b><span class="small muted" style="display:block;margin-top:3px">'+(h.streak?"🔥 "+h.streak+"d · ":"")+(h.target||"")+(h.done?" · done":"")+'</span></button><button class="iconbtn" style="position:absolute;top:4px;right:4px;width:28px;height:28px" data-act="delHabit" data-id="'+h.id+'" aria-label="Delete habit">'+icon("trash")+"</button></div>").join("")+"</div>"
   :emptyState("No habits yet","Add one small daily habit to start a streak.","Add your first habit","addHabit"))
  +'</section><section class="card"><div class="ctitle">How are you today?</div><div class="small muted" style="margin-bottom:16px">Mood check-in</div>'
- +'<div class="moodrow">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(mood===i+1?"on":"")+'" style="background:'+m[2]+'" data-act="setMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:5px">'+m[0]+"</span></span>").join("")+"</div>"
+ +'<div class="moodrow">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(mood===i+1?"on":"")+'" style="background:'+m[2]+'" data-act="setMood" data-id="'+(i+1)+'" title="'+MOOD_TIPS[i]+'" data-tip="'+MOOD_TIPS[i]+'" aria-label="Mood: '+MOOD_TIPS[i]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:5px">'+m[0]+"</span></span>").join("")+"</div>"
  +(mood?'<p class="small" style="background:var(--track);border-radius:13px;padding:11px 14px;margin:16px 0 0">'+MOOD_ADVICE[mood-1]+"</p>":"")
  +'<div class="eyebrow muted" style="margin:20px 0 8px">Last seven days</div><div class="vbars" style="height:70px">'
  +last7.map(d=>'<div class="col"><i title="'+fmtDate(d.k)+(d.v?" · "+MOODS[d.v-1][0]:" · no check-in")+'" style="height:'+(d.v?d.v/5*100:8)+"%;background:"+(d.v?["#EF6582","#F9BA2B","#1D8FE1","#1AB27E","#7D5EF1"][d.v-1]:"var(--track)")+'"></i><span>'+d.label+"</span></div>").join("")
@@ -1891,11 +1993,24 @@ function weekFocusHTML(){
  return '<section class="card" style="margin-top:20px"><div class="spread"><div><div class="ctitle">This week</div><div class="small muted">'+(total?(total/60).toFixed(1)+"h of focus · "+(total/7/60).toFixed(1)+"h a day":"No focus sessions yet this week — start one above")+'</div></div></div>'
  +'<div class="vbars" style="height:120px;margin-top:18px">'+days.map(d=>'<div class="col"><span class="tnum" style="color:var(--ink);font-weight:700">'+(d.min?dur(d.min):"")+'</span><i style="height:'+Math.max(d.min/max*78,4)+"%;background:"+(d.isToday?"var(--blue)":"color-mix(in srgb,var(--blue) 38%,var(--track))")+'"></i><span style="'+(d.isToday?"color:var(--blue);font-weight:800":"")+'">'+d.label+"</span></div>").join("")+"</div></section>";
 }
+function homeDateBar(){
+ const today=dkey(),k=homeDate||today,yest=addDays(today,-1);
+ return '<section class="card" style="padding:14px 18px;margin-bottom:20px" aria-label="Choose a day">'
+ +'<div class="row" style="flex-wrap:wrap"><span class="eyebrow muted">Day</span>'
+ +'<button class="chip '+(!homeDate?"on":"")+'" data-act="homeDay" data-id="'+today+'">Today</button>'
+ +'<button class="chip '+(homeDate===yest?"on":"")+'" data-act="homeDay" data-id="'+yest+'">Yesterday</button>'
+ +'<button class="chip" data-act="homePrev" aria-label="Previous day">‹</button>'
+ +'<input class="inp" id="homeDateInput" type="date" value="'+k+'" max="'+today+'" style="width:auto" aria-label="Pick a date">'
+ +'<button class="chip" data-act="homeNext" '+(homeDate?"":'disabled style="opacity:.4"')+' aria-label="Next day">›</button>'
+ +(homeDate?'<span class="small muted">Showing <b>'+fmtDate(k)+'</b> — fill or edit it right here; everything saves to this date.</span>':"")
+ +"</div></section>";
+}
 function viewToday(){
+ if(homeDate){histDate=homeDate;return homeDateBar()+viewHistory(true)}
  const attention=attentionHTML();
  const dow=istNow().getDay();
  const reviewPrompt=(dow===0||dow===1)?'<section class="card" style="margin-top:20px"><div class="spread" style="flex-wrap:wrap"><div><div class="ctitle">Weekly review</div><div class="small muted">Five quiet minutes: wins, lessons, carry forward.</div></div><button class="btn soft" data-act="navReview">Open review</button></div></section>':"";
- return heroHTML()+quickLogHTML()+reviewPrompt
+ return homeDateBar()+heroHTML()+quickLogHTML()+reviewPrompt
  +'<div class="grid" style="grid-template-columns:1.5fr 1fr;margin-top:20px" id="todayRow">'+tasksHTML()+focusHTML()+"</div>"
  +'<div style="margin-top:20px">'+timelineHTML()+"</div>"
  +(attention?'<div class="grid g3" style="margin-top:20px">'+attention+habitsMoodHTML()+"</div>"
@@ -2319,7 +2434,7 @@ function viewJournal(){
  +'<div class="row" style="flex-wrap:wrap;margin-bottom:18px"><span class="chip">'+icon("flame","width:16px;height:16px;color:var(--coral)")+" "+streak+' day streak</span><span class="chip">'+entries.length+' entries</span><span class="chip">Mood today: '+(S.mood[dkey()]?MOODS[S.mood[dkey()]-1][0]:"not set")+'</span><button class="chip" data-act="history">'+icon("clock","width:15px;height:15px")+' Past logs</button></div>' 
  +'<div class="grid" style="grid-template-columns:1.4fr 1fr" id="jRow">'
  +'<section class="card"><div class="spread"><div><div class="ctitle">'+fmtDate(dkey())+'</div><div class="small muted">'+esc(PROMPTS[promptIdx%PROMPTS.length])+'</div></div><button class="chip" data-act="shufflePrompt">'+icon("shuffle","width:15px;height:15px")+' Prompt</button></div>'
- +'<div class="moodrow" style="max-width:340px;margin:16px 0">'+MOODS.map((m,i)=>'<button class="moodbtn '+(journalMood===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="journalMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+"</button>").join("")+"</div>"
+ +'<div class="moodrow" style="max-width:340px;margin:16px 0">'+MOODS.map((m,i)=>'<span class="moodwrap"><button class="moodbtn '+(journalMood===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="journalMood" data-id="'+(i+1)+'" title="'+MOOD_TIPS[i]+'" data-tip="'+MOOD_TIPS[i]+'" aria-label="Mood: '+MOOD_TIPS[i]+'">'+m[1]+'</button><span class="small muted moodlab">'+m[0]+"</span></span>").join("")+"</div>"
  +'<textarea class="inp" id="journalText" rows="6" placeholder="Dear today…" style="font-size:15px;line-height:24px"></textarea>'
  +'<div class="frow" style="margin-top:12px"><input class="inp" id="journalTags" placeholder="Tags, comma separated"><input class="inp" id="journalGrat" placeholder="One gratitude"></div>'
  +'<div class="row" style="margin-top:12px"><label class="small muted" for="journalDate">Entry date</label><input class="inp" id="journalDate" type="date" value="'+dkey()+'" style="width:auto"></div>' 
@@ -2343,7 +2458,7 @@ function viewJournal(){
  +'<style>@media(max-width:1023px){#jRow,#jRow2{grid-template-columns:1fr!important}}</style>';
 }
 /* ---------- Past logs: view & edit any day ---------- */
-function viewHistory(){
+function viewHistory(embedded){
  const k=histDate,today=dkey(),isToday=k===today;
  const entries=S.journal.filter(e=>e.date===k);
  const txs=S.money.tx.filter(t=>t.date===k);
@@ -2361,15 +2476,17 @@ function viewHistory(){
  const editBtn=(act,id,label)=>'<button class="iconbtn" data-act="'+act+'" data-id="'+id+'" aria-label="'+(label||"Edit")+'">'+icon("edit")+"</button>";
  const delBtn=(act,id,label)=>'<button class="iconbtn" data-act="'+act+'" data-id="'+id+'" aria-label="'+(label||"Delete")+'">'+icon("trash")+"</button>";
  const none=t=>'<p class="muted small" style="margin:12px 0 2px">'+t+"</p>";
- return pageHead("Past logs","<em>"+fmtDate(k)+"</em>"+(isToday?" · today":""),
-  "Everything logged this day, across Rhythm. Edit or delete anything — changes save"+(syncConfigured()&&fbUser?" and sync to your other devices":"")+" just like today's, and charts update too.")
+ return (embedded?pageHead("Your day","<em>"+fmtDate(k)+"</em>",
+  "Everything logged this day, across Rhythm. Fill or edit anything here — changes save to "+fmtDate(k)+(syncConfigured()&&fbUser?" and sync to your other devices":"")+".")
+  :pageHead("Past logs","<em>"+fmtDate(k)+"</em>"+(isToday?" · today":""),
+  "Everything logged this day, across Rhythm. Edit or delete anything — changes save"+(syncConfigured()&&fbUser?" and sync to your other devices":"")+" just like today's, and charts update too."))
  +'<section class="card" style="padding:18px 20px;margin-bottom:20px">'
- +'<div class="row" style="flex-wrap:wrap"><button class="chip" data-act="histPrev">‹ Previous day</button>'
+ +(embedded?"":'<div class="row" style="flex-wrap:wrap"><button class="chip" data-act="histPrev">‹ Previous day</button>'
  +'<input class="inp" id="histDateInput" type="date" value="'+k+'" max="'+today+'" style="width:auto" aria-label="Pick a date">'
  +'<button class="chip" data-act="histNext" '+(k>=today?'disabled style="opacity:.4"':"")+'>Next day ›</button>'
  +'<button class="chip '+(isToday?"on":"")+'" data-act="histToday">Today</button>'
  +'<button class="chip '+(k===addDays(today,-1)?"on":"")+'" data-act="histDay" data-id="'+addDays(today,-1)+'">Yesterday</button>'
- +'<span style="flex:1"></span><span class="row small muted"><span class="syncdot" data-sync-dot></span><span data-sync-status>'+esc(syncLabel())+"</span></span></div>"
+ +'<span style="flex:1"></span><span class="row small muted"><span class="syncdot" data-sync-dot></span><span data-sync-status>'+esc(syncLabel())+"</span></span></div>")
  +'<div class="histstrip" style="margin-top:14px">'+stripDays.map(d=>'<button class="daychip '+(d===k?"on":"")+'" data-act="histDay" data-id="'+d+'" aria-label="'+fmtDate(d)+'"><span class="small">'+DAYS[parseKey(d).getDay()]+"</span><b>"+parseKey(d).getDate()+'</b><span class="hdot '+(dayHasLogs(d)?"":"none")+'"></span></button>').join("")+"</div>"
  +'<div class="row" style="flex-wrap:wrap">'
  +[["Mood",S.mood[k]?MOODS[S.mood[k]-1][0]:"—"],["Water",waterFor(k)+"/8 glasses"],["Steps",stepsFor(k).toLocaleString("en-IN")],
@@ -2380,7 +2497,7 @@ function viewHistory(){
  +'<div class="grid g2">'
  /* journal & mood */
  +'<section class="card"><div class="spread"><div><div class="ctitle">Journal & mood</div><div class="small muted">'+(S.mood[k]?"Mood: "+MOODS[S.mood[k]-1][0]+" — tap again to clear":"No mood check-in this day")+'</div></div><button class="btn soft" data-act="addJournalOn">+ Entry</button></div>'
- +'<div class="moodrow" style="max-width:340px;margin:16px 0 6px">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(S.mood[k]===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="histMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:4px">'+m[0]+"</span></span>").join("")+"</div>"
+ +'<div class="moodrow" style="max-width:340px;margin:16px 0 6px">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(S.mood[k]===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="histMood" data-id="'+(i+1)+'" title="'+MOOD_TIPS[i]+'" data-tip="'+MOOD_TIPS[i]+'" aria-label="Mood: '+MOOD_TIPS[i]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:4px">'+m[0]+"</span></span>").join("")+"</div>"
  +(entries.length?entries.map(e=>'<div class="histrow"><span style="flex:1;min-width:0"><span class="serif" style="display:block;font-size:17px">'+esc(e.text.split("\n")[0].slice(0,90))+'</span><span class="small muted">'+e.text.trim().split(/\s+/).filter(Boolean).length+" words"+(e.tags?" · "+esc(e.tags):"")+(e.gratitude?" · grateful: "+esc(e.gratitude):"")+"</span></span>"
    +editBtn("editEntry",e.id,"Edit entry")+delBtn("delEntry",e.id,"Delete entry")+"</div>").join("")
   :none("No journal entry this day. Add one now — backdating is fine."))
@@ -2798,7 +2915,7 @@ function commandSearch(){
  const build=()=>{
   const q=inp.value.trim().toLowerCase();cmdItems=[];
   SECTIONS.forEach(([id,label,ic])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Go to",label,ic,run:()=>nav(id)})});
-  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log income / expense","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Past logs — view & edit previous days","clock",()=>ACTIONS.history({dataset:{}})],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
+  const acts=[["Quick add","spark",quickAdd],["Add event","calendar",()=>eventForm(null)],["Add task","check",()=>{nav("today");setTimeout(()=>{const i=$("#taskInput");if(i)i.focus()},80)}],["Add a glass of water","drop",()=>addWater(1)],["Log income / expense","money",()=>nav("money")],["Close the day","moon",closeDay],["Toggle dark mode","moon",toggleTheme],["Yesterday — view & edit on Today","clock",()=>ACTIONS.history({dataset:{}})],["Profile & backup","user",profileModal],["Reset Rhythm","reset",resetFlow]];
   acts.forEach(([label,ic,run])=>{if(!q||label.toLowerCase().includes(q))cmdItems.push({group:"Do",label,ic,run})});
   if(q){
    S.tasks.filter(t=>t.title.toLowerCase().includes(q)).slice(0,4).forEach(t=>cmdItems.push({group:"Tasks",label:t.title,ic:"check",run:()=>nav("today")}));
@@ -2964,11 +3081,11 @@ function profileModal(){
  const syncBlock=syncConfigured()
   ?(fbUser?'<p class="small muted" style="margin:6px 0 12px">Signed in as <b style="color:var(--ink)">'+esc(fbUser.email||fbUser.displayName||"")+'</b>. Your entries sync automatically — sign in on another device and your previous logs are there, ready to view and edit.</p>'
     +'<p class="row small" style="margin:0 0 14px"><span class="syncdot" data-sync-dot></span><b data-sync-status>'+esc(syncLabel())+'</b></p>'
-    +'<div class="row" style="flex-wrap:wrap"><button class="btn soft" data-act="history">View past logs</button><button class="btn ghost" data-act="signOut">Sign out</button></div>'
+    +'<div class="row" style="flex-wrap:wrap"><button class="btn soft" data-act="history">View yesterday on Today</button><button class="btn ghost" data-act="signOut">Sign out</button></div>'
    :'<p class="small muted" style="margin:6px 0 14px">Create an account with a password just for Rhythm, or sign in — your entries follow you to any device, previous logs included, and you can edit past days too. Only you can see your data.</p>'
     +authFormsHTML("auth",{initialMode:"signin"}))
   :'<p class="small muted" style="margin:6px 0 12px">Saved on this device. To sync across devices, add your Firebase web config in the CONFIG block at the top of this file (the setup steps are written there).</p>'
-   +'<button class="btn soft" data-act="history">View past logs</button>';
+   +'<button class="btn soft" data-act="history">View yesterday on Today</button>';
  const age=ageFromDob(S.profile&&S.profile.dob),bmi=bmiInfo();
  openModal('<div class="spread" style="margin-bottom:16px"><div><div class="eyebrow" style="color:var(--purple)">Profile</div><div class="serif" style="font-size:30px">'+esc(S.name)+'\'s Rhythm</div>'
  +(age!==null||bmi?'<div class="small muted" style="margin-top:3px">'+[age!==null?age+" years old":"",bmi?"BMI "+bmi.bmi+" · "+bmi.cat:""].filter(Boolean).join(" · ")+'</div>':"")
@@ -3147,11 +3264,14 @@ setTimeout(()=>document.body.classList.add("ready"),900);persist();renderAll()},
   if(journalMood)setMoodFor(day,journalMood);journalMood=0;persist();renderAll();toast("Entry saved",fmtDate(day)+" · a line a day is enough.","journal","var(--lav)","var(--purple)")},
  expandEntry:el=>{expandedEntry=expandedEntry===el.dataset.id?null:el.dataset.id;renderAll(true)},
  delEntry:el=>{S.journal=S.journal.filter(x=>x.id!==el.dataset.id);persist();renderAll(true)},
- history:el=>{if(el.dataset&&el.dataset.id)histDate=el.dataset.id;closeModal();nav("history")},
- histPrev:()=>{histDate=addDays(histDate,-1);renderAll(true)},
- histNext:()=>{if(histDate<dkey())histDate=addDays(histDate,1);renderAll(true)},
- histToday:()=>{histDate=dkey();renderAll(true)},
- histDay:el=>{histDate=el.dataset.id;renderAll(true)},
+ history:el=>{setHomeDate((el.dataset&&el.dataset.id)||addDays(dkey(),-1));closeModal();nav("today")},
+ homeDay:el=>{setHomeDate(el.dataset.id);renderAll(true)},
+ homePrev:()=>{setHomeDate(addDays(homeDate||dkey(),-1));renderAll(true)},
+ homeNext:()=>{if(homeDate)setHomeDate(addDays(homeDate,1));renderAll(true)},
+ histPrev:()=>{setHomeDate(addDays(histDate,-1));renderAll(true)},
+ histNext:()=>{if(histDate<dkey())setHomeDate(addDays(histDate,1));renderAll(true)},
+ histToday:()=>{setHomeDate(null);renderAll(true)},
+ histDay:el=>{setHomeDate(el.dataset.id);renderAll(true)},
  histMood:el=>{const v=+el.dataset.id;setMoodFor(histDate,S.mood[histDate]===v?0:v);persist();renderAll(true);
   toast("Mood updated",fmtDate(histDate)+(S.mood[histDate]?" · "+MOODS[S.mood[histDate]-1][0]:" · cleared"),"health","var(--pinkt)","var(--pink)")},
  histWater:el=>{setWaterFor(histDate,waterFor(histDate)+(+el.dataset.n));persist();renderAll(true)},
@@ -3182,7 +3302,7 @@ document.addEventListener("click",e=>{
  const el=e.target.closest("[data-act]");if(!el)return;
  const fn=ACTIONS[el.dataset.act];if(fn){if(el.closest("#sidebar")&&el.dataset.act!=="closeMenu")closeSidebar();el.target=e.target;fn(el,e)}
 });
-document.addEventListener("scroll",()=>document.body.classList.toggle("scrolled",window.scrollY>140),{passive:true});
+let __sc=false;document.addEventListener("scroll",()=>{if(__sc)return;__sc=true;requestAnimationFrame(()=>{__sc=false;document.body.classList.toggle("scrolled",window.scrollY>140)})},{passive:true});
 document.addEventListener("focusin",e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))document.body.classList.add("kbopen")});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))document.body.classList.remove("kbopen")},60));
 document.addEventListener("keydown",e=>{
@@ -3205,8 +3325,9 @@ $("#importFile").addEventListener("change",e=>{
  e.target.value="";
 });
 /* ---------- render + bindings ---------- */
-const VIEWS={today:viewToday,calendar:viewCalendar,plans:viewPlans,health:viewHealth,money:viewMoney,family:viewFamily,library:viewLibrary,journal:viewJournal,history:viewHistory};
+const VIEWS={today:viewToday,calendar:viewCalendar,plans:viewPlans,health:viewHealth,money:viewMoney,family:viewFamily,library:viewLibrary,journal:viewJournal,history:()=>{if(!homeDate)setHomeDate(histDate);return viewToday()}};
 function renderAll(keepScroll){
+ if(!window.__booted){window.__booted=1;document.body.classList.add("firstpaint");setTimeout(()=>document.body.classList.remove("firstpaint"),800)}
  const y=window.scrollY;
  document.body.classList.toggle("dark",S.theme==="dark");document.body.classList.toggle("male",!!(S.profile&&S.profile.sex==="male"));document.body.dataset.sky=skyMode();
  document.body.classList.toggle("nonotes",!S.notesVisible&&window.innerWidth>=1280);
@@ -3265,6 +3386,8 @@ function bindView(){
   jt.oninput=()=>{const words=jt.value.trim()?jt.value.trim().split(/\s+/).length:0;wc.textContent=words+" word"+(words===1?"":"s");save.disabled=!jt.value.trim()}}
  const hd=$("#histDateInput");
  if(hd)hd.onchange=()=>{if(hd.value){histDate=hd.value>dkey()?dkey():hd.value;renderAll(true)}};
+ const hdi=$("#homeDateInput");
+ if(hdi)hdi.onchange=()=>{if(hdi.value){setHomeDate(hdi.value);renderAll(true)}};
  const hpf=$("#histPlanForm");
  if(hpf)hpf.onsubmit=e=>{e.preventDefault();const inp=hpf.querySelector("input");if(!inp.value.trim())return;
   S.weekPlans[histDate]=S.weekPlans[histDate]||[];
@@ -3294,9 +3417,10 @@ function bindTimelineDrag(){
  });
 }
 /* live clock */
-setInterval(()=>{const c=$("#liveClock");if(c){const n=istNow();c.textContent=tstr(n.getHours()*60+n.getMinutes())+":"+String(n.getSeconds()).padStart(2,"0")}},1000);
+setInterval(()=>{if(document.hidden)return;const c=$("#liveClock");if(c){const n=istNow(),t=tstr(n.getHours()*60+n.getMinutes())+":"+String(n.getSeconds()).padStart(2,"0");if(c.textContent!==t)c.textContent=t}},1000);
+document.addEventListener("visibilitychange",()=>document.body.classList.toggle("tabhidden",document.hidden));
 window.addEventListener("hashchange",()=>{const h=location.hash.replace("#","");if(VIEWS[h]&&h!==route){route=h;renderAll()}});
-window.addEventListener("resize",()=>{document.body.classList.toggle("nonotes",!S.notesVisible&&window.innerWidth>=1280)});
+let __rz;window.addEventListener("resize",()=>{clearTimeout(__rz);__rz=setTimeout(()=>document.body.classList.toggle("nonotes",!S.notesVisible&&window.innerWidth>=1280),120)},{passive:true});
 /* ---------- Firebase sync (optional) ---------- */
 function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement("script");
  sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
@@ -3412,6 +3536,7 @@ window.addEventListener("online",()=>{if(fbUser){setSyncStatus("saving");pushClo
 window.addEventListener("offline",()=>{if(fbUser)setSyncStatus("offline")});
 /* ---------- boot ---------- */
 loadLocal();dayRollover();
+{const m=$("#loaderMascot");if(m)m.addEventListener("click",()=>{m.classList.remove("boing");void m.offsetWidth;m.classList.add("boing")})}
 route="today";if(location.hash)history.replaceState(null,"",location.pathname+location.search);
 focusTimer.left=S.focus.preset*60;
 if(syncConfigured()){
