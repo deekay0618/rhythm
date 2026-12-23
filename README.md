@@ -4,6 +4,7 @@ A calm personal life planner — Today, Calendar, Plans, Health, Money, Family, 
 
 Made for Kee, and open for everyone to use. ♡ specially curated for Kee — on every page.
 
+- Faster, calmer motion: still Blossom/Mountain background with a few drifting petals/sparkles (Blossom) or snow/mist (Mountain); lighter glass so scrolling stays smooth on phones.
 - Calendar Month / Week / Year views, recurring blocks (daily, weekly, monthly), goal next steps that land on Today, and a Sunday/Monday weekly-review prompt.
 - Clean empty start, no mock data. Enter your name on first open.
 - Currency in rupees (₹). Chennai / IST clock.

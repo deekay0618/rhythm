@@ -1060,6 +1060,76 @@ body:not(.dark) .gateerr.ok{color:#0f6b4f}
 .yeardots i.log{background:var(--bright)}
 .yeardots i.today{outline:2px solid var(--ink);outline-offset:1px}
 @media(max-width:767px){.yeargrid{grid-template-columns:repeat(2,1fr);gap:10px}.yearmonth{padding:13px;min-height:132px}}
+
+/* ===== perf + polish (2026-12-23): still background, cheap glass, ambient drift =====
+   Diagnosis: blur(18px) backdrop-filter on every card/cell + full-screen SVG
+   filter transitions + rise animation replaying on every re-render made
+   scrolling/navigation repaint constantly on mobile. Background scene stays
+   exactly as-is (still); only a few transform/opacity motes move. */
+html{scroll-behavior:auto;-webkit-tap-highlight-color:transparent}
+body{touch-action:manipulation;transition:none}
+/* more opaque cards so they no longer need backdrop blur to read well */
+body:not(.dark):not(.male){--card:rgba(255,252,255,.78)}
+body.dark:not(.male){--card:rgba(30,20,56,.80)}
+body.male:not(.dark){--card:rgba(255,255,255,.80)}
+body.male.dark{--card:rgba(13,28,48,.84)}
+:root{--shadow:0 10px 28px rgba(9,20,42,.22),inset 0 1px 0 rgba(255,255,255,.20);--shadowh:0 14px 36px rgba(9,20,42,.30),inset 0 1px 0 rgba(255,255,255,.24)}
+/* repeated surfaces: no backdrop-filter (the big scroll cost) */
+.card,.stat,.calcell,.habit,.nextcard,.daychip,.glass,.skyseg,.herochip,.yearmonth,.toast,.gatecard,.focuscard{
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.calcell,.habit,.daychip{background:rgba(255,255,255,.16)}
+body:not(.dark) .calcell,body:not(.dark) .habit,body:not(.dark) .daychip{background:rgba(255,255,255,.42)}
+/* keep a light glass only on the few fixed chrome pieces */
+#bottomnav,#rail,#notes,.modal,#drawer,#menuBtn,#sidebar{
+ -webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3)}
+#overlay,#drawerBg,#sideBackdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+.railbtn .tip{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* still background: no filter/background transitions, no drop-shadow glows */
+#bgScene,#bgScene svg,#bgVeil{transition:none!important}
+#bgScene svg path,#bgScene svg circle{filter:none!important;transition:none!important}
+#bgScene{contain:strict}
+/* entrance only on first paint, never on re-render/navigation */
+.card,.stat,.hero{animation:none}
+body.firstpaint .card,body.firstpaint .stat{animation:rise .45s ease-out both}
+.card{transition:none;content-visibility:auto;contain-intrinsic-size:auto 200px}
+.bar i{transition:width .35s ease-out}
+.busy i,.vbars i,.jar i{transition:none}
+.seg button,.chip,.moodbtn{transition:background-color .15s,color .15s}
+/* existing hero petals: transform only (was animating margin = layout) */
+.petals i{animation:petaldrift 7s ease-in-out infinite alternate}
+@keyframes petaldrift{from{transform:translate3d(0,0,0) rotate(10deg)}to{transform:translate3d(6px,-14px,0) rotate(38deg)}}
+/* ambient moving graphics: 12 motes, transform/opacity only, GPU-friendly */
+#ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:strict}
+#ambient i{position:absolute;display:block;opacity:0;will-change:transform,opacity;
+ animation:ambientDrift linear infinite}
+body:not(.male) #ambient i{width:13px;height:9px;border-radius:80% 0 80% 0;
+ background:rgba(255,183,201,.75)} /* Blossom: petals */
+body:not(.male) #ambient i:nth-child(3n){background:rgba(255,227,174,.8);width:7px;height:7px;border-radius:50%} /* sparkles */
+body.male #ambient i{width:6px;height:6px;border-radius:50%;
+ background:rgba(220,238,255,.75)} /* Mountain: snow specks */
+body.male #ambient i:nth-child(4n){width:110px;height:22px;border-radius:999px;
+ background:radial-gradient(ellipse at center,rgba(220,238,255,.28),rgba(220,238,255,0) 70%)} /* mist */
+#ambient i:nth-child(1){left:6%;top:88%;animation-duration:26s}
+#ambient i:nth-child(2){left:16%;top:96%;animation-duration:32s;animation-delay:-9s}
+#ambient i:nth-child(3){left:27%;top:82%;animation-duration:24s;animation-delay:-4s}
+#ambient i:nth-child(4){left:38%;top:94%;animation-duration:35s;animation-delay:-16s}
+#ambient i:nth-child(5){left:49%;top:86%;animation-duration:28s;animation-delay:-7s}
+#ambient i:nth-child(6){left:58%;top:97%;animation-duration:31s;animation-delay:-20s}
+#ambient i:nth-child(7){left:67%;top:84%;animation-duration:25s;animation-delay:-12s}
+#ambient i:nth-child(8){left:76%;top:93%;animation-duration:34s;animation-delay:-3s}
+#ambient i:nth-child(9){left:84%;top:87%;animation-duration:27s;animation-delay:-18s}
+#ambient i:nth-child(10){left:91%;top:95%;animation-duration:30s;animation-delay:-6s}
+#ambient i:nth-child(11){left:44%;top:99%;animation-duration:38s;animation-delay:-25s}
+#ambient i:nth-child(12){left:71%;top:79%;animation-duration:23s;animation-delay:-14s}
+@keyframes ambientDrift{
+ 0%{transform:translate3d(0,0,0) rotate(0deg);opacity:0}
+ 12%{opacity:.85}
+ 55%{transform:translate3d(3.5vw,-46vh,0) rotate(160deg);opacity:.7}
+ 88%{opacity:.45}
+ 100%{transform:translate3d(-2vw,-92vh,0) rotate(320deg);opacity:0}}
+body.tabhidden #ambient i,body.tabhidden .petals i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#ambient{display:none}.petals i{animation:none}}
+@media(max-width:767px){#ambient i:nth-child(n+9){display:none}} /* fewer motes on phones */
 </style>
 </head>
 <body>
@@ -1093,6 +1163,7 @@ body:not(.dark) .gateerr.ok{color:#0f6b4f}
 <g fill="#ffc9d6" opacity=".92"><circle cx="1495.65" cy="58" r="10.54"/><circle cx="1514.35" cy="58" r="10.54"/><circle cx="1505" cy="48.65" r="10.54"/><circle cx="1505" cy="67.35" r="10.54"/></g><circle cx="1505" cy="58" r="5.78" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1536.45" cy="86" r="13.02"/><circle cx="1559.55" cy="86" r="13.02"/><circle cx="1548" cy="74.45" r="13.02"/><circle cx="1548" cy="97.55" r="13.02"/></g><circle cx="1548" cy="86" r="7.140000000000001" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1579.75" cy="52" r="9.3"/><circle cx="1596.25" cy="52" r="9.3"/><circle cx="1588" cy="43.75" r="9.3"/><circle cx="1588" cy="60.25" r="9.3"/></g><circle cx="1588" cy="52" r="5.1000000000000005" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1460.85" cy="96" r="8.06"/><circle cx="1475.15" cy="96" r="8.06"/><circle cx="1468" cy="88.85" r="8.06"/><circle cx="1468" cy="103.15" r="8.06"/></g><circle cx="1468" cy="96" r="4.42" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1514.3" cy="122" r="8.68"/><circle cx="1529.7" cy="122" r="8.68"/><circle cx="1522" cy="114.3" r="8.68"/><circle cx="1522" cy="129.7" r="8.68"/></g><circle cx="1522" cy="122" r="4.760000000000001" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1565.4" cy="112" r="7.4399999999999995"/><circle cx="1578.6" cy="112" r="7.4399999999999995"/><circle cx="1572" cy="105.4" r="7.4399999999999995"/><circle cx="1572" cy="118.6" r="7.4399999999999995"/></g><circle cx="1572" cy="112" r="4.08" fill="#ffe9b8"/><g fill="#ffc9d6" opacity=".92"><circle cx="1432.5" cy="60" r="6.2"/><circle cx="1443.5" cy="60" r="6.2"/><circle cx="1438" cy="54.5" r="6.2"/><circle cx="1438" cy="65.5" r="6.2"/></g><circle cx="1438" cy="60" r="3.4000000000000004" fill="#ffe9b8"/>
 <rect width="1600" height="900" fill="#ffb7c9" opacity=".06"/>
 </svg><div id="bgVeil"></div></div>
+<div id="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="loader"><div style="text-align:center"><div class="serif" style="font-size:34px;margin-bottom:16px">Rhythm</div><div class="dots" style="justify-content:center"><i></i><i></i><i></i></div><div id="loaderSub" class="muted small" style="margin-top:16px"></div></div></div>
 <div id="loginGate" hidden></div>
 <nav id="rail" aria-label="Rhythm sections"></nav>
@@ -3182,7 +3253,7 @@ document.addEventListener("click",e=>{
  const el=e.target.closest("[data-act]");if(!el)return;
  const fn=ACTIONS[el.dataset.act];if(fn){if(el.closest("#sidebar")&&el.dataset.act!=="closeMenu")closeSidebar();el.target=e.target;fn(el,e)}
 });
-document.addEventListener("scroll",()=>document.body.classList.toggle("scrolled",window.scrollY>140),{passive:true});
+let __sc=false;document.addEventListener("scroll",()=>{if(__sc)return;__sc=true;requestAnimationFrame(()=>{__sc=false;document.body.classList.toggle("scrolled",window.scrollY>140)})},{passive:true});
 document.addEventListener("focusin",e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))document.body.classList.add("kbopen")});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))document.body.classList.remove("kbopen")},60));
 document.addEventListener("keydown",e=>{
@@ -3207,6 +3278,7 @@ $("#importFile").addEventListener("change",e=>{
 /* ---------- render + bindings ---------- */
 const VIEWS={today:viewToday,calendar:viewCalendar,plans:viewPlans,health:viewHealth,money:viewMoney,family:viewFamily,library:viewLibrary,journal:viewJournal,history:viewHistory};
 function renderAll(keepScroll){
+ if(!window.__booted){window.__booted=1;document.body.classList.add("firstpaint");setTimeout(()=>document.body.classList.remove("firstpaint"),800)}
  const y=window.scrollY;
  document.body.classList.toggle("dark",S.theme==="dark");document.body.classList.toggle("male",!!(S.profile&&S.profile.sex==="male"));document.body.dataset.sky=skyMode();
  document.body.classList.toggle("nonotes",!S.notesVisible&&window.innerWidth>=1280);
@@ -3294,9 +3366,10 @@ function bindTimelineDrag(){
  });
 }
 /* live clock */
-setInterval(()=>{const c=$("#liveClock");if(c){const n=istNow();c.textContent=tstr(n.getHours()*60+n.getMinutes())+":"+String(n.getSeconds()).padStart(2,"0")}},1000);
+setInterval(()=>{if(document.hidden)return;const c=$("#liveClock");if(c){const n=istNow(),t=tstr(n.getHours()*60+n.getMinutes())+":"+String(n.getSeconds()).padStart(2,"0");if(c.textContent!==t)c.textContent=t}},1000);
+document.addEventListener("visibilitychange",()=>document.body.classList.toggle("tabhidden",document.hidden));
 window.addEventListener("hashchange",()=>{const h=location.hash.replace("#","");if(VIEWS[h]&&h!==route){route=h;renderAll()}});
-window.addEventListener("resize",()=>{document.body.classList.toggle("nonotes",!S.notesVisible&&window.innerWidth>=1280)});
+let __rz;window.addEventListener("resize",()=>{clearTimeout(__rz);__rz=setTimeout(()=>document.body.classList.toggle("nonotes",!S.notesVisible&&window.innerWidth>=1280),120)},{passive:true});
 /* ---------- Firebase sync (optional) ---------- */
 function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement("script");
  sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
