@@ -1130,6 +1130,17 @@ body.male #ambient i:nth-child(4n){width:110px;height:22px;border-radius:999px;
 body.tabhidden #ambient i,body.tabhidden .petals i{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#ambient{display:none}.petals i{animation:none}}
 @media(max-width:767px){#ambient i:nth-child(n+9){display:none}} /* fewer motes on phones */
+
+/* mood labels: tooltip on hover/focus/tap + title/aria for assistive tech */
+.moodbtn{position:relative}
+.moodbtn::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);
+ transform:translate(-50%,4px);background:rgba(20,27,61,.94);color:#fff;font-size:12px;font-weight:650;
+ line-height:1.25;padding:7px 10px;border-radius:10px;white-space:nowrap;pointer-events:none;
+ opacity:0;transition:opacity .15s ease,transform .15s ease;z-index:30;box-shadow:0 10px 24px rgba(9,20,42,.35)}
+.moodbtn:hover::after,.moodbtn:focus-visible::after,.moodbtn:active::after{opacity:1;transform:translate(-50%,0)}
+.moodbtn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.moodwrap{text-align:center}
+.moodwrap .moodlab{display:block;margin-top:5px}
 </style>
 </head>
 <body>
@@ -1941,6 +1952,7 @@ function attentionHTML(){
  +"</section>";
 }
 const MOODS=[["Rough","😖","#FFE8EE"],["Low","🙁","#FFF3D1"],["Okay","😐","#E3F1FF"],["Good","🙂","#E0F6EC"],["Great","😄","#EFEAFF"]];
+const MOOD_TIPS=["Rough — a tough, strained day","Low — feeling down","Okay — so-so, getting by","Good — feeling good","Great — feeling great"];
 const MOOD_ADVICE=["Be gentle with yourself today. One small kind thing counts.","A slow start is still a start. Pick the easiest win first.","Steady is fine. Keep the rhythm light.","Good energy — spend a little of it on what matters.","Lovely. Note what made today work, for tomorrow."];
 function habitsMoodHTML(){
  const mood=S.mood[dkey()]||0;
@@ -1949,7 +1961,7 @@ function habitsMoodHTML(){
  +(S.habits.length?'<div class="habitgrid" style="margin-top:16px">'+S.habits.map(h=>'<div style="position:relative"><button class="habit '+(h.done?"done":"")+'" data-act="toggleHabit" data-id="'+h.id+'"><b style="font-size:14px">'+esc(h.label)+'</b><span class="small muted" style="display:block;margin-top:3px">'+(h.streak?"🔥 "+h.streak+"d · ":"")+(h.target||"")+(h.done?" · done":"")+'</span></button><button class="iconbtn" style="position:absolute;top:4px;right:4px;width:28px;height:28px" data-act="delHabit" data-id="'+h.id+'" aria-label="Delete habit">'+icon("trash")+"</button></div>").join("")+"</div>"
   :emptyState("No habits yet","Add one small daily habit to start a streak.","Add your first habit","addHabit"))
  +'</section><section class="card"><div class="ctitle">How are you today?</div><div class="small muted" style="margin-bottom:16px">Mood check-in</div>'
- +'<div class="moodrow">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(mood===i+1?"on":"")+'" style="background:'+m[2]+'" data-act="setMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:5px">'+m[0]+"</span></span>").join("")+"</div>"
+ +'<div class="moodrow">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(mood===i+1?"on":"")+'" style="background:'+m[2]+'" data-act="setMood" data-id="'+(i+1)+'" title="'+MOOD_TIPS[i]+'" data-tip="'+MOOD_TIPS[i]+'" aria-label="Mood: '+MOOD_TIPS[i]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:5px">'+m[0]+"</span></span>").join("")+"</div>"
  +(mood?'<p class="small" style="background:var(--track);border-radius:13px;padding:11px 14px;margin:16px 0 0">'+MOOD_ADVICE[mood-1]+"</p>":"")
  +'<div class="eyebrow muted" style="margin:20px 0 8px">Last seven days</div><div class="vbars" style="height:70px">'
  +last7.map(d=>'<div class="col"><i title="'+fmtDate(d.k)+(d.v?" · "+MOODS[d.v-1][0]:" · no check-in")+'" style="height:'+(d.v?d.v/5*100:8)+"%;background:"+(d.v?["#EF6582","#F9BA2B","#1D8FE1","#1AB27E","#7D5EF1"][d.v-1]:"var(--track)")+'"></i><span>'+d.label+"</span></div>").join("")
@@ -2390,7 +2402,7 @@ function viewJournal(){
  +'<div class="row" style="flex-wrap:wrap;margin-bottom:18px"><span class="chip">'+icon("flame","width:16px;height:16px;color:var(--coral)")+" "+streak+' day streak</span><span class="chip">'+entries.length+' entries</span><span class="chip">Mood today: '+(S.mood[dkey()]?MOODS[S.mood[dkey()]-1][0]:"not set")+'</span><button class="chip" data-act="history">'+icon("clock","width:15px;height:15px")+' Past logs</button></div>' 
  +'<div class="grid" style="grid-template-columns:1.4fr 1fr" id="jRow">'
  +'<section class="card"><div class="spread"><div><div class="ctitle">'+fmtDate(dkey())+'</div><div class="small muted">'+esc(PROMPTS[promptIdx%PROMPTS.length])+'</div></div><button class="chip" data-act="shufflePrompt">'+icon("shuffle","width:15px;height:15px")+' Prompt</button></div>'
- +'<div class="moodrow" style="max-width:340px;margin:16px 0">'+MOODS.map((m,i)=>'<button class="moodbtn '+(journalMood===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="journalMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+"</button>").join("")+"</div>"
+ +'<div class="moodrow" style="max-width:340px;margin:16px 0">'+MOODS.map((m,i)=>'<span class="moodwrap"><button class="moodbtn '+(journalMood===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="journalMood" data-id="'+(i+1)+'" title="'+MOOD_TIPS[i]+'" data-tip="'+MOOD_TIPS[i]+'" aria-label="Mood: '+MOOD_TIPS[i]+'">'+m[1]+'</button><span class="small muted moodlab">'+m[0]+"</span></span>").join("")+"</div>"
  +'<textarea class="inp" id="journalText" rows="6" placeholder="Dear today…" style="font-size:15px;line-height:24px"></textarea>'
  +'<div class="frow" style="margin-top:12px"><input class="inp" id="journalTags" placeholder="Tags, comma separated"><input class="inp" id="journalGrat" placeholder="One gratitude"></div>'
  +'<div class="row" style="margin-top:12px"><label class="small muted" for="journalDate">Entry date</label><input class="inp" id="journalDate" type="date" value="'+dkey()+'" style="width:auto"></div>' 
@@ -2451,7 +2463,7 @@ function viewHistory(){
  +'<div class="grid g2">'
  /* journal & mood */
  +'<section class="card"><div class="spread"><div><div class="ctitle">Journal & mood</div><div class="small muted">'+(S.mood[k]?"Mood: "+MOODS[S.mood[k]-1][0]+" — tap again to clear":"No mood check-in this day")+'</div></div><button class="btn soft" data-act="addJournalOn">+ Entry</button></div>'
- +'<div class="moodrow" style="max-width:340px;margin:16px 0 6px">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(S.mood[k]===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="histMood" data-id="'+(i+1)+'" aria-label="'+m[0]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:4px">'+m[0]+"</span></span>").join("")+"</div>"
+ +'<div class="moodrow" style="max-width:340px;margin:16px 0 6px">'+MOODS.map((m,i)=>'<span style="text-align:center"><button class="moodbtn '+(S.mood[k]===i+1?"on":"")+'" style="background:'+m[2]+';width:46px;height:46px;font-size:21px" data-act="histMood" data-id="'+(i+1)+'" title="'+MOOD_TIPS[i]+'" data-tip="'+MOOD_TIPS[i]+'" aria-label="Mood: '+MOOD_TIPS[i]+'">'+m[1]+'</button><span class="small muted" style="display:block;margin-top:4px">'+m[0]+"</span></span>").join("")+"</div>"
  +(entries.length?entries.map(e=>'<div class="histrow"><span style="flex:1;min-width:0"><span class="serif" style="display:block;font-size:17px">'+esc(e.text.split("\n")[0].slice(0,90))+'</span><span class="small muted">'+e.text.trim().split(/\s+/).filter(Boolean).length+" words"+(e.tags?" · "+esc(e.tags):"")+(e.gratitude?" · grateful: "+esc(e.gratitude):"")+"</span></span>"
    +editBtn("editEntry",e.id,"Edit entry")+delBtn("delEntry",e.id,"Delete entry")+"</div>").join("")
   :none("No journal entry this day. Add one now — backdating is fine."))
