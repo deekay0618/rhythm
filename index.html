@@ -1096,6 +1096,21 @@ body.firstpaint .card,body.firstpaint .stat{animation:rise .45s ease-out both}
 .droplets{width:100%;max-width:100%;overflow:hidden}
 .drop{flex:1 1 0;min-width:0;width:auto;max-width:44px}
 .drop svg{max-width:100%}
+/* cute sign-in loader mascot: transform/opacity only */
+#loader .stage{position:relative;width:min(260px,72vw);height:118px;margin:2px auto 4px}
+#loader .trail{position:absolute;left:8%;right:8%;bottom:22px;border-bottom:3px dotted rgba(255,255,255,.55);border-radius:50%}
+#loader .mascot{position:absolute;left:50%;bottom:18px;width:76px;height:76px;margin-left:-38px;padding:0;min-height:0;background:none;cursor:pointer;animation:mascotJourney 2.9s ease-in-out infinite;will-change:transform}
+#loader .mascot svg{width:100%;height:100%;display:block;overflow:visible}
+#loader .shadow{position:absolute;left:50%;bottom:12px;width:54px;height:10px;margin-left:-27px;border-radius:50%;background:rgba(20,24,60,.28);animation:mascotShadow 2.9s ease-in-out infinite}
+#loader .spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffe3ae;opacity:0;animation:sparkPop 2.9s ease-in-out infinite}
+#loader .spark.a{left:22%;bottom:74px}#loader .spark.b{left:74%;bottom:88px;animation-delay:.18s;background:#ffb7c9}#loader .spark.c{left:58%;bottom:60px;animation-delay:.36s;background:#fff}
+#loader .hat-mountain{display:none}body.male #loader .hat-mountain{display:block}body.male #loader .hat-blossom{display:none}
+#loader .mascot.boing svg{animation:mascotBoing .55s ease-in-out}
+@keyframes mascotJourney{0%{transform:translate3d(-86px,0,0) rotate(-6deg)}18%{transform:translate3d(-52px,-30px,0) rotate(5deg)}34%{transform:translate3d(-18px,0,0) scale(1.06,.9)}50%{transform:translate3d(24px,-34px,0) rotate(-5deg)}66%{transform:translate3d(62px,0,0) scale(1.06,.9)}82%{transform:translate3d(18px,-20px,0) rotate(4deg)}100%{transform:translate3d(-86px,0,0) rotate(-6deg)}}
+@keyframes mascotShadow{0%,34%,66%,100%{transform:translateX(-40px) scaleX(1);opacity:.75}18%,50%,82%{transform:translateX(8px) scaleX(.62);opacity:.4}}
+@keyframes sparkPop{0%,55%,100%{opacity:0;transform:translateY(8px) scale(.5)}68%{opacity:1;transform:translateY(-8px) scale(1.15)}82%{opacity:0;transform:translateY(-16px) scale(.7)}}
+@keyframes mascotBoing{0%{transform:scale(1,1)}35%{transform:scale(1.14,.82) rotate(-5deg)}65%{transform:scale(.9,1.16) rotate(6deg)}100%{transform:scale(1,1)}}
+@media(prefers-reduced-motion:reduce){#loader .mascot,#loader .shadow,#loader .spark{animation:none!important}#loader .mascot{transform:none}}
 .bar i{transition:width .35s ease-out}
 .busy i,.vbars i,.jar i{transition:none}
 .seg button,.chip,.moodbtn{transition:background-color .15s,color .15s}
@@ -1179,7 +1194,7 @@ body.tabhidden #ambient i,body.tabhidden .petals i{animation-play-state:paused}
 <rect width="1600" height="900" fill="#ffb7c9" opacity=".06"/>
 </svg><div id="bgVeil"></div></div>
 <div id="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-<div id="loader"><div style="text-align:center"><div class="serif" style="font-size:34px;margin-bottom:16px">Rhythm</div><div class="dots" style="justify-content:center"><i></i><i></i><i></i></div><div id="loaderSub" class="muted small" style="margin-top:16px"></div></div></div>
+<div id="loader" role="status" aria-label="Rhythm is checking your sign-in"><div style="text-align:center"><div class="serif" style="font-size:34px;margin-bottom:2px">Rhythm</div><div class="stage" aria-hidden="true"><span class="trail"></span><span class="shadow"></span><span class="spark a"></span><span class="spark b"></span><span class="spark c"></span><button type="button" class="mascot" id="loaderMascot" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 80 80"><ellipse cx="40" cy="48" rx="25" ry="23" fill="#fff4f7"/><ellipse cx="40" cy="52" rx="25" ry="19" fill="#ffd9e4"/><circle cx="31" cy="46" r="3.2" fill="#3a2b4d"/><circle cx="49" cy="46" r="3.2" fill="#3a2b4d"/><circle cx="32.2" cy="44.8" r="1.1" fill="#fff"/><circle cx="50.2" cy="44.8" r="1.1" fill="#fff"/><path d="M35 54q5 5 10 0" stroke="#3a2b4d" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="24" cy="53" r="4.5" fill="#ffb7c9" opacity=".85"/><circle cx="56" cy="53" r="4.5" fill="#ffb7c9" opacity=".85"/><path d="M16 50q-8-3-10-11" stroke="#fff4f7" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M64 50q8-6 7-14" stroke="#fff4f7" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="29" cy="72" rx="8" ry="4" fill="#8a6bc9"/><ellipse cx="52" cy="72" rx="8" ry="4" fill="#8a6bc9"/><g class="hat-blossom"><g fill="#ffb7c9"><ellipse cx="40" cy="20" rx="7" ry="10"/><ellipse cx="51" cy="27" rx="10" ry="7"/><ellipse cx="29" cy="27" rx="10" ry="7"/></g><circle cx="40" cy="27" r="5" fill="#ffe3ae"/></g><g class="hat-mountain"><path d="M18 32 34 10l8 12 5-7 15 17Z" fill="#2b7cd3"/><path d="M34 10l4 6-4 2.4L30.4 16Z" fill="#eaf4ff"/><circle cx="60" cy="12" r="4" fill="#ffd9a0"/></g></svg></button></div><div class="dots" style="justify-content:center"><i></i><i></i><i></i></div><div id="loaderSub" class="muted small" style="margin-top:14px"></div><div class="muted small" style="margin-top:5px;opacity:.75">tap the little one while you wait</div></div></div>
 <div id="loginGate" hidden></div>
 <nav id="rail" aria-label="Rhythm sections"></nav>
 <div id="mainwrap"><main id="main"></main></div>
@@ -3521,6 +3536,7 @@ window.addEventListener("online",()=>{if(fbUser){setSyncStatus("saving");pushClo
 window.addEventListener("offline",()=>{if(fbUser)setSyncStatus("offline")});
 /* ---------- boot ---------- */
 loadLocal();dayRollover();
+{const m=$("#loaderMascot");if(m)m.addEventListener("click",()=>{m.classList.remove("boing");void m.offsetWidth;m.classList.add("boing")})}
 route="today";if(location.hash)history.replaceState(null,"",location.pathname+location.search);
 focusTimer.left=S.focus.preset*60;
 if(syncConfigured()){
