@@ -1092,6 +1092,10 @@ body:not(.dark) .calcell,body:not(.dark) .habit,body:not(.dark) .daychip{backgro
 .card,.stat,.hero{animation:none}
 body.firstpaint .card,body.firstpaint .stat{animation:rise .45s ease-out both}
 .card{transition:none;content-visibility:auto;contain-intrinsic-size:auto 200px}
+/* water droplets: 8 x 44px min-width overflowed the card; shrink to fit, stay tappable */
+.droplets{width:100%;max-width:100%;overflow:hidden}
+.drop{flex:1 1 0;min-width:0;width:auto;max-width:44px}
+.drop svg{max-width:100%}
 .bar i{transition:width .35s ease-out}
 .busy i,.vbars i,.jar i{transition:none}
 .seg button,.chip,.moodbtn{transition:background-color .15s,color .15s}
